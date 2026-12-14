@@ -36,8 +36,7 @@ struct VirtualTerminalImplHandleTraits
 
 class VirtualTerminal
 {
-    friend LCF_VTERM_API std::expected<VirtualTerminal, std::error_code> make_virtual_terminal(
-        const VirtualTerminalOptions &) noexcept;
+    friend LCF_VTERM_API std::expected<VirtualTerminal, std::error_code> make_virtual_terminal(const VirtualTerminalOptions &) noexcept;
 public:
     using reply_callback_t = std::function<void(std::string_view)>;
 public:
@@ -64,15 +63,13 @@ public:
     LCF_VTERM_API std::uint64_t getRevision() const noexcept;
     LCF_VTERM_API TerminalSnapshot getSnapshot() const noexcept;
     LCF_VTERM_API ScreenBufferCapacity getScreenBufferCapacity() const noexcept;
-    LCF_VTERM_API std::expected<bool, std::error_code> readScreen(
-        ScreenBuffer & target, std::size_t scroll_offset = 0u) const noexcept;
+    LCF_VTERM_API std::expected<bool, std::error_code> readScreen(ScreenBuffer & target, std::size_t scroll_offset = 0u) const noexcept;
 private:
     details::VirtualTerminalImpl & getImpl() const noexcept;
 private:
     UniqueHandle<details::VirtualTerminalImpl *, details::VirtualTerminalImplHandleTraits> m_impl {};
 };
 
-[[nodiscard]] LCF_VTERM_API std::expected<VirtualTerminal, std::error_code> make_virtual_terminal(
-    const VirtualTerminalOptions & options = {}) noexcept;
+[[nodiscard]] LCF_VTERM_API std::expected<VirtualTerminal, std::error_code> make_virtual_terminal(const VirtualTerminalOptions & options = {}) noexcept;
 
 } // namespace lcf::vterm

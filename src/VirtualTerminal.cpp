@@ -90,8 +90,7 @@ constexpr std::array<TextStyleFlags, 10> k_sgr_clear_flags {{
     TextStyleFlags::eStrikethrough,
 }};
 
-constexpr std::uint8_t clamp_channel(std::uint16_t v) noexcept
-{ return static_cast<std::uint8_t>(std::min<std::uint16_t>(v, 255u)); }
+constexpr std::uint8_t clamp_channel(std::uint16_t v) noexcept { return static_cast<std::uint8_t>(std::min<std::uint16_t>(v, 255u)); }
 
 std::size_t colon_group_end(const CsiSequence & seq, std::size_t start_index) noexcept
 {
@@ -161,14 +160,10 @@ void apply_sgr_sequence(TextStyle & style, const CsiSequence & seq) noexcept
 class ReplyRing
 {
 public:
-    static StorageRequirements getStorageRequirements(std::size_t capacity_bytes) noexcept
-    {
-        return container_overhead(1u) + storage_requirements_of<char>(capacity_bytes);
-    }
-
-    ReplyRing(std::pmr::memory_resource & resource, std::size_t capacity_bytes) :
-        m_storage(capacity_bytes, '\0', std::addressof(resource)) {}
-
+    static StorageRequirements getStorageRequirements(std::size_t capacity_bytes) noexcept { return container_overhead(1u) + storage_requirements_of<char>(capacity_bytes); }
+public:
+    ReplyRing(std::pmr::memory_resource & resource, std::size_t capacity_bytes) : m_storage(capacity_bytes, '\0', std::addressof(resource)) {}
+public:
     std::size_t push(std::string_view bytes) noexcept
     {
         const std::size_t cap = m_storage.size();
@@ -177,13 +172,10 @@ public:
         const std::size_t tail = (m_head + m_size) % cap;
         const std::size_t first = std::min(n, cap - tail);
         stdr::copy(bytes.substr(0u, first), m_storage.begin() + static_cast<std::ptrdiff_t>(tail));
-        if (const std::size_t second = n - first; second > 0u) {
-            stdr::copy(bytes.substr(first, second), m_storage.begin());
-        }
+        if (const std::size_t second = n - first; second > 0u) { stdr::copy(bytes.substr(first, second), m_storage.begin()); }
         m_size += n;
         return n;
     }
-
     std::size_t pop(std::span<char> dest) noexcept
     {
         const std::size_t cap = m_storage.size();
@@ -192,15 +184,12 @@ public:
         const std::size_t first = std::min(n, cap - m_head);
         const std::span<const char> src {m_storage};
         stdr::copy(src.subspan(m_head, first), dest.begin());
-        if (const std::size_t second = n - first; second > 0u) {
-            stdr::copy(src.first(second), dest.subspan(first).begin());
-        }
+        if (const std::size_t second = n - first; second > 0u) { stdr::copy(src.first(second), dest.subspan(first).begin()); }
         m_head = (m_head + n) % cap;
         m_size -= n;
         if (m_size == 0u) { m_head = 0u; }
         return n;
     }
-
     void clear() noexcept { m_head = 0u; m_size = 0u; }
     std::size_t size() const noexcept { return m_size; }
 private:
@@ -314,21 +303,17 @@ std::error_code VirtualTerminal::resize(TerminalSize size) noexcept { return thi
 void VirtualTerminal::reset() noexcept { this->getImpl().reset(); }
 void VirtualTerminal::clearScrollback() noexcept { this->getImpl().clearScrollback(); }
 void VirtualTerminal::flushSynchronizedOutput() noexcept { this->getImpl().flushSynchronizedOutput(); }
-void VirtualTerminal::setWakeTarget(WakeTargetKind wake_target_kind, AnyWakeableRef wake_target) noexcept
-{ this->getImpl().setWakeTarget(wake_target_kind, wake_target); }
-void VirtualTerminal::setReplyCallback(reply_callback_t callback) noexcept
-{ this->getImpl().setReplyCallback(std::move(callback)); }
+void VirtualTerminal::setWakeTarget(WakeTargetKind wake_target_kind, AnyWakeableRef wake_target) noexcept { this->getImpl().setWakeTarget(wake_target_kind, wake_target); }
+void VirtualTerminal::setReplyCallback(reply_callback_t callback) noexcept { this->getImpl().setReplyCallback(std::move(callback)); }
 std::size_t VirtualTerminal::readReplies(std::span<char> dest) noexcept { return this->getImpl().readReplies(dest); }
 EncodedInput VirtualTerminal::encodeKey(KeyEvent event) const noexcept { return this->getImpl().encodeKey(event); }
-std::error_code VirtualTerminal::encodePaste(std::string_view utf8_text, std::pmr::string & out) const noexcept
-{ return this->getImpl().encodePaste(utf8_text, out); }
+std::error_code VirtualTerminal::encodePaste(std::string_view utf8_text, std::pmr::string & out) const noexcept { return this->getImpl().encodePaste(utf8_text, out); }
 EncodedInput VirtualTerminal::encodeMouse(MouseEvent event) const noexcept { return this->getImpl().encodeMouse(event); }
 EncodedInput VirtualTerminal::encodeFocus(bool focused) const noexcept { return this->getImpl().encodeFocus(focused); }
 std::uint64_t VirtualTerminal::getRevision() const noexcept { return this->getImpl().getRevision(); }
 TerminalSnapshot VirtualTerminal::getSnapshot() const noexcept { return this->getImpl().getSnapshot(); }
 ScreenBufferCapacity VirtualTerminal::getScreenBufferCapacity() const noexcept { return this->getImpl().getScreenBufferCapacity(); }
-std::expected<bool, std::error_code> VirtualTerminal::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept
-{ return this->getImpl().readScreen(target, scroll_offset); }
+std::expected<bool, std::error_code> VirtualTerminal::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept { return this->getImpl().readScreen(target, scroll_offset); }
 
 std::expected<VirtualTerminal, std::error_code> make_virtual_terminal(const VirtualTerminalOptions & options) noexcept
 {
@@ -349,8 +334,7 @@ StorageRequirements storage_requirements_of<VirtualTerminal>(const VirtualTermin
 {
     if (not details::has_valid_options(options)) { return {}; }
     return storage_requirements_of<details::VirtualTerminalImpl>() +
-        details::ScreenGrid::getStorageRequirements(
-            options.getEffectiveMaxSize(), options.getMaxScrollbackLines(), options.getScrollbackCellCapacity()) +
+        details::ScreenGrid::getStorageRequirements(options.getEffectiveMaxSize(), options.getMaxScrollbackLines(), options.getScrollbackCellCapacity()) +
         details::ReplyRing::getStorageRequirements(options.getReplyBufferBytes()) +
         details::container_overhead(1u) +
         storage_requirements_of<char>(config::k_default_title_max_bytes + details::k_title_storage_slack);
@@ -363,9 +347,7 @@ namespace lcf::vterm::details {
 VirtualTerminalImpl::VirtualTerminalImpl(std::pmr::memory_resource & resource, const VirtualTerminalOptions & options) :
     m_instance_id(g_next_vterm_id.fetch_add(1u, std::memory_order_relaxed)),
     m_resource(resource),
-    m_grid(
-        resource, options.getSize(), options.getEffectiveMaxSize(),
-        options.getMaxScrollbackLines(), options.getScrollbackCellCapacity()),
+    m_grid(resource, options.getSize(), options.getEffectiveMaxSize(), options.getMaxScrollbackLines(), options.getScrollbackCellCapacity()),
     m_reply_ring(resource, options.getReplyBufferBytes()),
     m_title(std::addressof(resource)),
     m_default_foreground(options.getDefaultForeground()),
@@ -578,22 +560,15 @@ ScreenBufferCapacity VirtualTerminalImpl::getScreenBufferCapacity() const noexce
     };
 }
 
-std::expected<bool, std::error_code> VirtualTerminalImpl::readScreen(
-    ScreenBuffer & target, std::size_t scroll_offset) const noexcept
+std::expected<bool, std::error_code> VirtualTerminalImpl::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept
 {
     const std::uint64_t current_rev = this->getRevision();
-    if (target.m_source_id == m_instance_id and target.m_revision == current_rev and
-        target.m_scroll_offset == scroll_offset and not target.empty()) {
-        return false;
-    }
+    if (target.m_source_id == m_instance_id and target.m_revision == current_rev and target.m_scroll_offset == scroll_offset and not target.empty()) { return false; }
 
     std::shared_lock lock {m_mutex};
     const std::uint64_t locked_rev = m_revision.load(std::memory_order_acquire);
     const std::size_t clamped_offset = std::min(scroll_offset, m_grid.getScrollbackCount());
-    if (target.m_source_id == m_instance_id and target.m_revision == locked_rev and
-        target.m_scroll_offset == clamped_offset and not target.empty()) {
-        return false;
-    }
+    if (target.m_source_id == m_instance_id and target.m_revision == locked_rev and target.m_scroll_offset == clamped_offset and not target.empty()) { return false; }
 
     try {
         std::size_t actual_offset = 0u;
@@ -748,9 +723,7 @@ void VirtualTerminalImpl::handlePrivateCsi(const CsiSequence & seq) noexcept
     }
     if (seq.m_intermediate != '\0' or (seq.m_final != 'h' and seq.m_final != 'l')) { return; }
     const bool enabled = (seq.m_final == 'h');
-    for (const std::uint16_t mode : seq.params()) {
-        this->handleDecPrivateMode(mode, enabled);
-    }
+    for (const std::uint16_t mode : seq.params()) { this->handleDecPrivateMode(mode, enabled); }
 }
 
 void VirtualTerminalImpl::handleDecPrivateMode(std::uint16_t mode, bool enabled) noexcept
@@ -829,8 +802,7 @@ void VirtualTerminalImpl::handleDeviceStatusReport(std::uint16_t code) noexcept
     if (code != 6u) { return; }
     const CursorState cur = m_grid.getCursor();
     std::array<char, 32> buf {};
-    this->queueReply(format_into(buf, "\x1B[{};{}R",
-        static_cast<unsigned>(cur.getRow()) + 1u, static_cast<unsigned>(cur.getCol()) + 1u));
+    this->queueReply(format_into(buf, "\x1B[{};{}R", static_cast<unsigned>(cur.getRow()) + 1u, static_cast<unsigned>(cur.getCol()) + 1u));
 }
 
 void VirtualTerminalImpl::handleCursorStyle(std::uint16_t ps) noexcept

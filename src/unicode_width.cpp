@@ -93,9 +93,7 @@ std::optional<char32_t> Utf8StreamDecoder::push(unsigned char byte) noexcept
     const char32_t out = m_codepoint;
     const char32_t min_cp = m_min_codepoint;
     this->reset();
-    if (out < min_cp or out > 0x10FFFFu or (out >= 0xD800u and out <= 0xDFFFu)) {
-        return k_replacement_char;
-    }
+    if (out < min_cp or out > 0x10FFFFu or (out >= 0xD800u and out <= 0xDFFFu)) { return k_replacement_char; }
     return out;
 }
 

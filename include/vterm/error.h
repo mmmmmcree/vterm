@@ -20,8 +20,7 @@ enum class errc : int
 
 LCF_VTERM_API const std::error_category & vterm_category() noexcept;
 
-inline std::error_code make_error_code(errc code) noexcept
-{ return {std::to_underlying(code), vterm_category()}; }
+inline std::error_code make_error_code(errc code) noexcept { return {std::to_underlying(code), vterm_category()}; }
 
 } // namespace lcf::vterm
 

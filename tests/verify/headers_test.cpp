@@ -73,8 +73,7 @@ TEST(VirtualTerminalApi, ValidatesOptionsAndFitsPmrBudgetWithoutSpill)
     const vt::StorageRequirements scratch_req = vt::storage_requirements_of<char>(2048u);
     const vt::StorageRequirements total = vt_req + sb_req + scratch_req;
     std::vector<std::byte> storage(total.getSizeBytes() + total.getAlignment() * 4u);
-    std::pmr::monotonic_buffer_resource arena {
-        storage.data(), storage.size(), std::pmr::null_memory_resource()};
+    std::pmr::monotonic_buffer_resource arena {storage.data(), storage.size(), std::pmr::null_memory_resource()};
 
     options.setMemoryResource(arena);
     auto expected = vt::make_virtual_terminal(options);
@@ -226,8 +225,7 @@ TEST(VirtualTerminalApi, ScrollbackHistoryAndViewportScrollOffset)
 TEST(VirtualTerminalApi, AlternateScreenAndSynchronizedOutput)
 {
     AtomicWakeTarget screen_wake {};
-    auto expected = vt::make_virtual_terminal(
-        vt::VirtualTerminalOptions {}.setSize({20u, 4u}).setWakeTarget(vt::WakeTargetKind::eScreen, screen_wake));
+    auto expected = vt::make_virtual_terminal(vt::VirtualTerminalOptions {}.setSize({20u, 4u}).setWakeTarget(vt::WakeTargetKind::eScreen, screen_wake));
     ASSERT_TRUE(expected.has_value());
     vt::VirtualTerminal term = std::move(*expected);
 

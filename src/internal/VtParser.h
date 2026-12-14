@@ -19,15 +19,9 @@ struct CsiSequence
         if (index >= m_param_count or m_params[index] == 0u) { return default_value; }
         return m_params[index];
     }
-
-    std::uint16_t rawParam(std::size_t index) const noexcept
-    {
-        return (index < m_param_count) ? m_params[index] : static_cast<std::uint16_t>(0u);
-    }
-
+    std::uint16_t rawParam(std::size_t index) const noexcept { return (index < m_param_count) ? m_params[index] : static_cast<std::uint16_t>(0u); }
     std::span<const std::uint16_t> params() const noexcept { return std::span {m_params}.first(m_param_count); }
-    bool hasColonAfter(std::size_t index) const noexcept
-    { return index < k_max_params and ((m_colon_mask & (1u << index)) != 0u); }
+    bool hasColonAfter(std::size_t index) const noexcept { return index < k_max_params and ((m_colon_mask & (1u << index)) != 0u); }
 
     std::array<std::uint16_t, k_max_params> m_params {};
     std::size_t m_param_count = 0;
@@ -49,10 +43,7 @@ struct VtSink
 
 class VtParser
 {
-public:
-    void reset() noexcept;
-    void feed(std::string_view bytes, VtSink & sink) noexcept;
-private:
+    static constexpr std::size_t k_max_osc_bytes = 512u;
     enum class State : std::uint8_t
     {
         eGround = 0,
@@ -66,7 +57,10 @@ private:
         eDcsIgnore,
         eDcsEscape,
     };
-
+public:
+    void reset() noexcept;
+    void feed(std::string_view bytes, VtSink & sink) noexcept;
+private:
     void handleGround(unsigned char byte, VtSink & sink) noexcept;
     void handleEscape(unsigned char byte, VtSink & sink) noexcept;
     void handleEscapeIntermediate(unsigned char byte, VtSink & sink) noexcept;
@@ -80,8 +74,6 @@ private:
     void advanceCsiParam(bool is_colon) noexcept;
     void resetCsi() noexcept;
 private:
-    static constexpr std::size_t k_max_osc_bytes = 512u;
-
     State m_state = State::eGround;
     Utf8StreamDecoder m_utf8 {};
     CsiSequence m_csi {};

@@ -117,10 +117,7 @@ struct Cell
     constexpr CellFlags getFlags() const noexcept { return m_flags; }
     constexpr bool isWideLead() const noexcept { return has_flags(m_flags, CellFlags::eWideLead); }
     constexpr bool isWideTrail() const noexcept { return has_flags(m_flags, CellFlags::eWideTrail); }
-    constexpr bool isBlank() const noexcept
-    {
-        return m_codepoint == U' ' and m_flags == CellFlags::eNone and m_style == TextStyle {};
-    }
+    constexpr bool isBlank() const noexcept { return m_codepoint == U' ' and m_flags == CellFlags::eNone and m_style == TextStyle {}; }
     constexpr bool operator==(const Cell &) const noexcept = default;
 
     char32_t m_codepoint = U' ';
@@ -179,7 +176,7 @@ struct EncodedInput
     constexpr std::string_view view() const noexcept { return {m_bytes.data(), m_length}; }
     constexpr const char * data() const noexcept { return m_bytes.data(); }
     constexpr std::size_t size() const noexcept { return m_length; }
-    constexpr bool empty() const noexcept { return m_length == 0u; }
+    [[nodiscard]] constexpr bool empty() const noexcept { return m_length == 0u; }
     constexpr operator std::string_view() const noexcept { return this->view(); }
     constexpr bool operator==(std::string_view other) const noexcept { return this->view() == other; }
     constexpr bool operator==(const EncodedInput & other) const noexcept { return this->view() == other.view(); }
@@ -237,7 +234,6 @@ struct StorageRequirements
         m_alignment = std::max(m_alignment, alignment);
         return *this;
     }
-
     constexpr std::size_t getSizeBytes() const noexcept { return m_size_bytes; }
     constexpr std::size_t getAlignment() const noexcept { return m_alignment; }
     constexpr bool isEmpty() const noexcept { return m_size_bytes == 0u; }

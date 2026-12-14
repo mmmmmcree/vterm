@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cassert>
 #include <cstddef>
 #include <memory>
 #include <memory_resource>
@@ -38,13 +37,12 @@ public:
     constexpr Self & setDefaultBackground(Rgb rgb) noexcept { m_default_background = rgb; return *this; }
     constexpr Self & setWakeTarget(WakeTargetKind wake_target_kind, AnyWakeableRef wake_target) noexcept
     {
-        const std::size_t index = std::to_underlying(wake_target_kind);
-        assert(index < m_wake_targets.size());
-        m_wake_targets[index] = wake_target;
+        if (const std::size_t index = std::to_underlying(wake_target_kind); index < m_wake_targets.size()) {
+            m_wake_targets[index] = wake_target;
+        }
         return *this;
     }
-    constexpr Self & setMemoryResource(std::pmr::memory_resource & resource) noexcept
-    { m_memory_resource_p = std::addressof(resource); return *this; }
+    constexpr Self & setMemoryResource(std::pmr::memory_resource & resource) noexcept { m_memory_resource_p = std::addressof(resource); return *this; }
 public:
     constexpr TerminalSize getSize() const noexcept { return m_size; }
     constexpr TerminalSize getMaxSize() const noexcept { return m_max_size; }
@@ -72,11 +70,9 @@ public:
     constexpr AnyWakeableRef getWakeTarget(WakeTargetKind wake_target_kind) const noexcept
     {
         const std::size_t index = std::to_underlying(wake_target_kind);
-        assert(index < m_wake_targets.size());
-        return m_wake_targets[index];
+        return (index < m_wake_targets.size()) ? m_wake_targets[index] : AnyWakeableRef {};
     }
-    std::pmr::memory_resource & getMemoryResource() const noexcept
-    { return m_memory_resource_p ? *m_memory_resource_p : *std::pmr::get_default_resource(); }
+    std::pmr::memory_resource & getMemoryResource() const noexcept { return m_memory_resource_p ? *m_memory_resource_p : *std::pmr::get_default_resource(); }
 private:
     TerminalSize m_size {.m_cols = config::k_default_cols, .m_rows = config::k_default_rows};
     TerminalSize m_max_size {.m_cols = config::k_default_max_cols, .m_rows = config::k_default_max_rows};

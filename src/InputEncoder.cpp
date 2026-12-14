@@ -35,8 +35,7 @@ EncodedInput format_encoded(std::format_string<Args...> fmt, Args &&... args) no
 {
     EncodedInput out {};
     try {
-        const auto res = std::format_to_n(
-            out.m_bytes.begin(), std::ssize(out.m_bytes), fmt, std::forward<Args>(args)...);
+        const auto res = std::format_to_n(out.m_bytes.begin(), std::ssize(out.m_bytes), fmt, std::forward<Args>(args)...);
         out.m_length = static_cast<std::size_t>(std::min<std::ptrdiff_t>(res.size, std::ssize(out.m_bytes)));
     } catch (...) {
         out.m_length = 0u;
@@ -46,9 +45,7 @@ EncodedInput format_encoded(std::format_string<Args...> fmt, Args &&... args) no
 
 EncodedInput encode_letter_key(char letter, KeyModFlags mods, bool app_mode) noexcept
 {
-    if (mods == KeyModFlags::eNone) {
-        return format_encoded("{}{}", app_mode ? "\x1BO" : "\x1B[", letter);
-    }
+    if (mods == KeyModFlags::eNone) { return format_encoded("{}{}", app_mode ? "\x1BO" : "\x1B[", letter); }
     return format_encoded("\x1B[1;{}{}", xterm_modifier_param(mods), letter);
 }
 
@@ -142,9 +139,7 @@ bool mouse_event_allowed(MouseEvent event, MouseTrackingMode mode) noexcept
     if (mode == MouseTrackingMode::eNone) { return false; }
     if (mode == MouseTrackingMode::eX10) { return event.getKind() == MouseEventKind::ePress; }
     if (mode == MouseTrackingMode::eNormal) { return event.getKind() != MouseEventKind::eMove; }
-    if (mode == MouseTrackingMode::eButtonEvent) {
-        return event.getKind() != MouseEventKind::eMove or event.getButton() != MouseButton::eNone;
-    }
+    if (mode == MouseTrackingMode::eButtonEvent) { return event.getKind() != MouseEventKind::eMove or event.getButton() != MouseButton::eNone; }
     return true;
 }
 
@@ -187,8 +182,7 @@ EncodedInput encode_key_input(KeyEvent event, TerminalModeFlags modes, std::uint
     return {};
 }
 
-std::error_code encode_paste_input(
-    std::string_view utf8_text, TerminalModeFlags modes, std::pmr::string & out) noexcept
+std::error_code encode_paste_input(std::string_view utf8_text, TerminalModeFlags modes, std::pmr::string & out) noexcept
 {
     const bool bracketed = has_flags(modes, TerminalModeFlags::eBracketedPaste);
     try {

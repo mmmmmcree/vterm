@@ -15,12 +15,7 @@ constexpr std::uint16_t k_tab_stop_width = 8u;
 
 } // namespace
 
-ScreenGrid::ScreenGrid(
-    std::pmr::memory_resource & resource,
-    TerminalSize initial_size,
-    TerminalSize max_size,
-    std::size_t max_scrollback_lines,
-    std::size_t scrollback_cells) :
+ScreenGrid::ScreenGrid(std::pmr::memory_resource & resource, TerminalSize initial_size, TerminalSize max_size, std::size_t max_scrollback_lines, std::size_t scrollback_cells) :
     m_size(initial_size),
     m_max_size(max_size),
     m_primary_cells(std::addressof(resource)),
@@ -64,10 +59,7 @@ std::error_code ScreenGrid::resize(TerminalSize new_size) noexcept
     this->resizeBuffer(m_alt_cells, m_alt_wrapped, old_size, new_size);
 
     m_size = new_size;
-    m_max_size = {
-        std::max(m_max_size.getCols(), new_size.getCols()),
-        std::max(m_max_size.getRows(), new_size.getRows()),
-    };
+    m_max_size = {std::max(m_max_size.getCols(), new_size.getCols()), std::max(m_max_size.getRows(), new_size.getRows())};
     m_scroll_top = 0u;
     m_scroll_bottom = static_cast<std::uint16_t>(new_size.getRows() - 1u);
     m_cursor_row = std::min<std::uint16_t>(m_cursor_row, m_scroll_bottom);
@@ -192,9 +184,7 @@ void ScreenGrid::moveCursorTo(std::uint16_t row, std::uint16_t col, bool respect
 {
     m_pending_wrap = false;
     const std::uint16_t min_row = (respect_origin_mode and m_origin_mode) ? m_scroll_top : static_cast<std::uint16_t>(0u);
-    const std::uint16_t max_row = (respect_origin_mode and m_origin_mode)
-        ? m_scroll_bottom
-        : static_cast<std::uint16_t>(m_size.getRows() - 1u);
+    const std::uint16_t max_row = (respect_origin_mode and m_origin_mode) ? m_scroll_bottom : static_cast<std::uint16_t>(m_size.getRows() - 1u);
     const std::uint32_t target_row = static_cast<std::uint32_t>(min_row) + row;
     m_cursor_row = static_cast<std::uint16_t>(std::min<std::uint32_t>(target_row, max_row));
     m_cursor_col = std::min<std::uint16_t>(col, static_cast<std::uint16_t>(m_size.getCols() - 1u));
@@ -389,11 +379,7 @@ void ScreenGrid::setOriginMode(bool enabled) noexcept
     this->moveCursorTo(0u, 0u, true);
 }
 
-void ScreenGrid::copyViewport(
-    std::size_t requested_scroll_offset,
-    std::pmr::vector<Cell> & cells_out,
-    std::pmr::vector<std::uint8_t> & wrapped_out,
-    std::size_t & actual_scroll_offset_out) const
+void ScreenGrid::copyViewport(std::size_t requested_scroll_offset, std::pmr::vector<Cell> & cells_out, std::pmr::vector<std::uint8_t> & wrapped_out, std::size_t & actual_scroll_offset_out) const
 {
     const std::size_t cols = m_size.getCols();
     const std::size_t rows = m_size.getRows();
@@ -463,8 +449,7 @@ void ScreenGrid::clearRows(std::uint16_t first_row, std::uint16_t last_row_inclu
     }
 }
 
-void ScreenGrid::scrollRegionUp(
-    std::uint16_t top, std::uint16_t bottom, std::uint16_t count, bool push_scrollback) noexcept
+void ScreenGrid::scrollRegionUp(std::uint16_t top, std::uint16_t bottom, std::uint16_t count, bool push_scrollback) noexcept
 {
     const std::uint16_t region_rows = static_cast<std::uint16_t>(bottom - top + 1u);
     const std::uint16_t step = std::min(count, region_rows);
@@ -497,9 +482,7 @@ void ScreenGrid::scrollRegionDown(std::uint16_t top, std::uint16_t bottom, std::
     this->clearRows(top, static_cast<std::uint16_t>(top + step - 1u));
 }
 
-void ScreenGrid::resizeBuffer(
-    std::pmr::vector<Cell> & cells, std::pmr::vector<std::uint8_t> & wrapped,
-    TerminalSize old_size, TerminalSize new_size) noexcept
+void ScreenGrid::resizeBuffer(std::pmr::vector<Cell> & cells, std::pmr::vector<std::uint8_t> & wrapped, TerminalSize old_size, TerminalSize new_size) noexcept
 {
     const std::size_t old_cols = old_size.getCols();
     const std::size_t old_rows = old_size.getRows();
@@ -520,13 +503,9 @@ void ScreenGrid::resizeBuffer(
             const std::size_t src_off = r * old_cols;
             const std::size_t dst_off = r * new_cols;
             if (dst_off != src_off) {
-                std::copy(cells.begin() + static_cast<std::ptrdiff_t>(src_off),
-                          cells.begin() + static_cast<std::ptrdiff_t>(src_off + copy_cols),
-                          cells.begin() + static_cast<std::ptrdiff_t>(dst_off));
+                std::copy(cells.begin() + static_cast<std::ptrdiff_t>(src_off), cells.begin() + static_cast<std::ptrdiff_t>(src_off + copy_cols), cells.begin() + static_cast<std::ptrdiff_t>(dst_off));
             }
-            if (copy_cols > 0u and cells[dst_off + copy_cols - 1u].isWideLead()) {
-                cells[dst_off + copy_cols - 1u] = Cell {};
-            }
+            if (copy_cols > 0u and cells[dst_off + copy_cols - 1u].isWideLead()) { cells[dst_off + copy_cols - 1u] = Cell {}; }
         }
         cells.resize(new_cols * new_rows, Cell {});
         wrapped.resize(new_rows, 0u);
@@ -538,12 +517,8 @@ void ScreenGrid::resizeBuffer(
         const std::size_t r = idx - 1u;
         const std::size_t src_off = r * old_cols;
         const std::size_t dst_off = r * new_cols;
-        std::copy_backward(cells.begin() + static_cast<std::ptrdiff_t>(src_off),
-                           cells.begin() + static_cast<std::ptrdiff_t>(src_off + copy_cols),
-                           cells.begin() + static_cast<std::ptrdiff_t>(dst_off + copy_cols));
-        std::fill(cells.begin() + static_cast<std::ptrdiff_t>(dst_off + copy_cols),
-                  cells.begin() + static_cast<std::ptrdiff_t>(dst_off + new_cols),
-                  Cell {});
+        std::copy_backward(cells.begin() + static_cast<std::ptrdiff_t>(src_off), cells.begin() + static_cast<std::ptrdiff_t>(src_off + copy_cols), cells.begin() + static_cast<std::ptrdiff_t>(dst_off + copy_cols));
+        std::fill(cells.begin() + static_cast<std::ptrdiff_t>(dst_off + copy_cols), cells.begin() + static_cast<std::ptrdiff_t>(dst_off + new_cols), Cell {});
     }
     wrapped.resize(new_rows, 0u);
 }

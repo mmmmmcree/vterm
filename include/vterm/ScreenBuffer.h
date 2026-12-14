@@ -5,7 +5,6 @@
 #include <vterm/declarations/structs.h>
 #include <vterm/export.h>
 
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -53,8 +52,6 @@ public:
     LCF_VTERM_API ScreenBuffer & operator=(ScreenBuffer && other) noexcept;
 public:
     LCF_VTERM_API std::error_code reserve(ScreenBufferCapacity capacity) noexcept;
-    LCF_VTERM_API std::error_code extractText(
-        GridPosition start, GridPosition end, std::pmr::string & out) const noexcept;
     void clear() noexcept
     {
         m_source_id = 0u;
@@ -75,7 +72,7 @@ public:
     TerminalSize getSize() const noexcept { return m_size; }
     std::uint16_t getCols() const noexcept { return m_size.getCols(); }
     std::uint16_t getRows() const noexcept { return m_size.getRows(); }
-    bool empty() const noexcept { return m_cells.empty(); }
+    [[nodiscard]] bool empty() const noexcept { return m_cells.empty(); }
     CursorState getCursor() const noexcept { return m_cursor; }
     std::size_t getScrollbackCount() const noexcept { return m_scrollback_count; }
     std::size_t getScrollOffset() const noexcept { return m_scroll_offset; }
@@ -86,7 +83,7 @@ public:
     bool isFocusReportingEnabled() const noexcept { return has_flags(m_modes, TerminalModeFlags::eFocusReporting); }
     bool isMouseTrackingEnabled() const noexcept { return m_mouse_mode != MouseTrackingMode::eNone; }
     std::string_view getTitle() const noexcept { return m_title; }
-
+    LCF_VTERM_API std::error_code extractText(GridPosition start, GridPosition end, std::pmr::string & out) const noexcept;
     std::span<const Cell> getRow(std::size_t row) const noexcept
     {
         const std::size_t cols = m_size.getCols();
@@ -94,17 +91,8 @@ public:
         if (row >= m_size.getRows() or offset + cols > m_cells.size()) { return {}; }
         return std::span<const Cell> {m_cells}.subspan(offset, cols);
     }
-
-    bool isRowWrapped(std::size_t row) const noexcept
-    {
-        return row < m_row_wrapped.size() and m_row_wrapped[row] != 0u;
-    }
-
-    const Cell & getCell(std::size_t row, std::size_t col) const noexcept
-    {
-        assert(row < m_size.getRows() and col < m_size.getCols());
-        return m_cells[row * m_size.getCols() + col];
-    }
+    bool isRowWrapped(std::size_t row) const noexcept { return row < m_row_wrapped.size() and m_row_wrapped[row] != 0u; }
+    const Cell & getCell(std::size_t row, std::size_t col) const noexcept { return m_cells[row * m_size.getCols() + col]; }
 private:
     std::pmr::memory_resource * m_resource_p = std::pmr::get_default_resource();
     std::uint64_t m_source_id = 0;

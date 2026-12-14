@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <memory_resource>
 #include <span>
 #include <vector>
@@ -23,9 +24,7 @@ class ScrollbackRing
 public:
     static StorageRequirements getStorageRequirements(std::size_t max_lines, std::size_t cell_capacity) noexcept
     {
-        return container_overhead(2u) +
-            storage_requirements_of<RowSlot>(max_lines) +
-            storage_requirements_of<Cell>(cell_capacity);
+        return container_overhead(2u) + storage_requirements_of<RowSlot>(max_lines) + storage_requirements_of<Cell>(cell_capacity);
     }
 public:
     ScrollbackRing(std::pmr::memory_resource & resource, std::size_t max_lines, std::size_t cell_capacity) :

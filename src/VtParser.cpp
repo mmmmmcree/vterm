@@ -58,9 +58,7 @@ void VtParser::feed(std::string_view bytes, VtSink & sink) noexcept
                 }
             } break;
             case State::eDcsIgnore: { this->handleDcsIgnore(byte); } break;
-            case State::eDcsEscape: {
-                m_state = (byte == '\\') ? State::eGround : State::eDcsIgnore;
-            } break;
+            case State::eDcsEscape: { m_state = (byte == '\\') ? State::eGround : State::eDcsIgnore; } break;
         }
     }
 }
@@ -73,9 +71,7 @@ void VtParser::handleGround(unsigned char byte, VtSink & sink) noexcept
         return;
     }
     if (byte == 0x7Fu) { return; }
-    if (const auto codepoint = m_utf8.push(byte)) {
-        sink.onPrint(*codepoint);
-    }
+    if (const auto codepoint = m_utf8.push(byte)) { sink.onPrint(*codepoint); }
 }
 
 void VtParser::handleEscape(unsigned char byte, VtSink & sink) noexcept
@@ -89,9 +85,7 @@ void VtParser::handleEscape(unsigned char byte, VtSink & sink) noexcept
         m_state = State::eEscapeIntermediate;
         return;
     }
-    if (byte >= 0x30u and byte <= 0x7Eu) {
-        sink.onEsc('\0', static_cast<char>(byte));
-    }
+    if (byte >= 0x30u and byte <= 0x7Eu) { sink.onEsc('\0', static_cast<char>(byte)); }
     m_state = State::eGround;
 }
 
@@ -99,9 +93,7 @@ void VtParser::handleEscapeIntermediate(unsigned char byte, VtSink & sink) noexc
 {
     if (is_c0_control(byte)) { sink.onExecute(byte); return; }
     if (is_intermediate(byte)) { return; }
-    if (byte >= 0x30u and byte <= 0x7Eu) {
-        sink.onEsc(m_esc_intermediate, static_cast<char>(byte));
-    }
+    if (byte >= 0x30u and byte <= 0x7Eu) { sink.onEsc(m_esc_intermediate, static_cast<char>(byte)); }
     m_state = State::eGround;
 }
 
@@ -159,9 +151,7 @@ void VtParser::handleOsc(unsigned char byte, VtSink & sink) noexcept
         return;
     }
     if (byte == 0x1Bu) { m_state = State::eOscEscape; return; }
-    if (m_osc_length < m_osc_buffer.size()) {
-        m_osc_buffer[m_osc_length++] = static_cast<char>(byte);
-    }
+    if (m_osc_length < m_osc_buffer.size()) { m_osc_buffer[m_osc_length++] = static_cast<char>(byte); }
 }
 
 void VtParser::handleDcsIgnore(unsigned char byte) noexcept
@@ -171,9 +161,7 @@ void VtParser::handleDcsIgnore(unsigned char byte) noexcept
 
 void VtParser::dispatchCsi(char final_byte, VtSink & sink) noexcept
 {
-    if (m_csi_has_digit and m_csi.m_param_count < CsiSequence::k_max_params) {
-        ++m_csi.m_param_count;
-    }
+    if (m_csi_has_digit and m_csi.m_param_count < CsiSequence::k_max_params) { ++m_csi.m_param_count; }
     m_csi.m_final = final_byte;
     sink.onCsi(m_csi);
     m_state = State::eGround;
@@ -190,9 +178,7 @@ void VtParser::pushCsiDigit(unsigned char byte) noexcept
 
 void VtParser::advanceCsiParam(bool is_colon) noexcept
 {
-    if (is_colon and m_csi.m_param_count < CsiSequence::k_max_params) {
-        m_csi.m_colon_mask = static_cast<std::uint16_t>(m_csi.m_colon_mask | (1u << m_csi.m_param_count));
-    }
+    if (is_colon and m_csi.m_param_count < CsiSequence::k_max_params) { m_csi.m_colon_mask = static_cast<std::uint16_t>(m_csi.m_colon_mask | (1u << m_csi.m_param_count)); }
     if (m_csi.m_param_count < CsiSequence::k_max_params) { ++m_csi.m_param_count; }
     m_csi_has_digit = true;
 }

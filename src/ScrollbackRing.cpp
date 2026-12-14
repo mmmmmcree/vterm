@@ -28,9 +28,7 @@ void ScrollbackRing::pushRow(std::span<const Cell> row_cells, bool wrapped) noex
 
     std::size_t reserved = 0u;
     const std::size_t offset = (count > 0u) ? this->reserveCells(count, reserved) : 0u;
-    if (count > 0u) {
-        stdr::copy(row_cells.first(count), m_cells.begin() + static_cast<std::ptrdiff_t>(offset));
-    }
+    if (count > 0u) { stdr::copy(row_cells.first(count), m_cells.begin() + static_cast<std::ptrdiff_t>(offset)); }
 
     const std::size_t slot_index = (m_row_head + m_row_count) % m_rows.size();
     m_rows[slot_index] = RowSlot {
@@ -56,9 +54,7 @@ void ScrollbackRing::copyRow(std::size_t logical_index, std::span<Cell> dest, bo
     const std::span<const Cell> source = std::span<const Cell> {m_cells}.subspan(slot.m_cell_offset, count);
     stdr::copy(source, dest.begin());
     // Clear orphaned wide-lead at the right clip edge when destination is narrower than original row.
-    if (count == dest.size() and dest.back().isWideLead()) {
-        dest.back() = Cell {};
-    }
+    if (count == dest.size() and dest.back().isWideLead()) { dest.back() = Cell {}; }
 }
 
 void ScrollbackRing::clear() noexcept

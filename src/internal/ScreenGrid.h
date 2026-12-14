@@ -1,10 +1,10 @@
 #pragma once
 
-#include "internal/ScrollbackRing.h"
-
 #include <vterm/declarations/enums.h>
 #include <vterm/declarations/structs.h>
 #include <vterm/utils/storage.h>
+
+#include "internal/ScrollbackRing.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -29,42 +29,30 @@ struct SavedCursorState
 class ScreenGrid
 {
 public:
-    static StorageRequirements getStorageRequirements(
-        TerminalSize max_size, std::size_t max_scrollback_lines, std::size_t scrollback_cells) noexcept
+    static StorageRequirements getStorageRequirements(TerminalSize max_size, std::size_t max_scrollback_lines, std::size_t scrollback_cells) noexcept
     {
         const std::size_t grid_cells = static_cast<std::size_t>(max_size.getCols()) * max_size.getRows();
-        return container_overhead(4u) +
-            storage_requirements_of<Cell>(grid_cells) +
-            storage_requirements_of<Cell>(grid_cells) +
-            storage_requirements_of<std::uint8_t>(max_size.getRows()) +
-            storage_requirements_of<std::uint8_t>(max_size.getRows()) +
+        return container_overhead(4u) + storage_requirements_of<Cell>(grid_cells) + storage_requirements_of<Cell>(grid_cells) +
+            storage_requirements_of<std::uint8_t>(max_size.getRows()) + storage_requirements_of<std::uint8_t>(max_size.getRows()) +
             ScrollbackRing::getStorageRequirements(max_scrollback_lines, scrollback_cells);
     }
 public:
-    ScreenGrid(
-        std::pmr::memory_resource & resource,
-        TerminalSize initial_size,
-        TerminalSize max_size,
-        std::size_t max_scrollback_lines,
-        std::size_t scrollback_cells);
+    ScreenGrid(std::pmr::memory_resource & resource, TerminalSize initial_size, TerminalSize max_size, std::size_t max_scrollback_lines, std::size_t scrollback_cells);
 public:
     std::error_code resize(TerminalSize new_size) noexcept;
     void reset() noexcept;
     void clearScrollback() noexcept { m_scrollback.clear(); }
-
     void putCodepoint(char32_t codepoint, int width) noexcept;
     void carriageReturn() noexcept;
     void lineFeed() noexcept;
     void reverseIndex() noexcept;
     void backspace() noexcept;
     void tab() noexcept;
-
     void moveCursorTo(std::uint16_t row, std::uint16_t col, bool respect_origin_mode) noexcept;
     void moveCursorBy(int delta_row, int delta_col) noexcept;
     void setScrollRegion(std::uint16_t top, std::uint16_t bottom) noexcept;
     void saveCursor() noexcept;
     void restoreCursor() noexcept;
-
     void eraseDisplay(unsigned mode) noexcept;
     void eraseLine(unsigned mode) noexcept;
     void eraseChars(std::uint16_t count) noexcept;
@@ -74,10 +62,8 @@ public:
     void deleteChars(std::uint16_t count) noexcept;
     void scrollUp(std::uint16_t count) noexcept;
     void scrollDown(std::uint16_t count) noexcept;
-
     void enterAlternateScreen(bool save_cursor_first) noexcept;
     void leaveAlternateScreen(bool restore_cursor_after) noexcept;
-
     void setStyle(TextStyle style) noexcept { m_style = style; }
     TextStyle & activeStyle() noexcept { return m_style; }
     const TextStyle & activeStyle() const noexcept { return m_style; }
@@ -86,7 +72,7 @@ public:
     void setCursorVisible(bool visible) noexcept { m_cursor_visible = visible; }
     void setCursorStyle(CursorShape shape, bool blinking) noexcept { m_cursor_shape = shape; m_cursor_blinking = blinking; }
     void setDecGraphics(bool enabled) noexcept { m_dec_graphics = enabled; }
-
+public:
     TerminalSize getSize() const noexcept { return m_size; }
     TerminalSize getMaxSize() const noexcept { return m_max_size; }
     CursorState getCursor() const noexcept
@@ -105,12 +91,7 @@ public:
     bool isCursorVisible() const noexcept { return m_cursor_visible; }
     bool isDecGraphics() const noexcept { return m_dec_graphics; }
     std::size_t getScrollbackCount() const noexcept { return m_using_alternate ? 0u : m_scrollback.size(); }
-
-    void copyViewport(
-        std::size_t requested_scroll_offset,
-        std::pmr::vector<Cell> & cells_out,
-        std::pmr::vector<std::uint8_t> & wrapped_out,
-        std::size_t & actual_scroll_offset_out) const;
+    void copyViewport(std::size_t requested_scroll_offset, std::pmr::vector<Cell> & cells_out, std::pmr::vector<std::uint8_t> & wrapped_out, std::size_t & actual_scroll_offset_out) const;
 private:
     Cell blankCell() const noexcept;
     std::span<Cell> activeCells() noexcept { return m_using_alternate ? m_alt_cells : m_primary_cells; }
@@ -123,9 +104,7 @@ private:
     void clearRows(std::uint16_t first_row, std::uint16_t last_row_inclusive) noexcept;
     void scrollRegionUp(std::uint16_t top, std::uint16_t bottom, std::uint16_t count, bool push_scrollback) noexcept;
     void scrollRegionDown(std::uint16_t top, std::uint16_t bottom, std::uint16_t count) noexcept;
-    void resizeBuffer(
-        std::pmr::vector<Cell> & cells, std::pmr::vector<std::uint8_t> & wrapped,
-        TerminalSize old_size, TerminalSize new_size) noexcept;
+    void resizeBuffer(std::pmr::vector<Cell> & cells, std::pmr::vector<std::uint8_t> & wrapped, TerminalSize old_size, TerminalSize new_size) noexcept;
 private:
     TerminalSize m_size {};
     TerminalSize m_max_size {};

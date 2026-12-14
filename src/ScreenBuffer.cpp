@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <string>
 #include <utility>
 
@@ -33,9 +32,7 @@ ScreenBuffer & ScreenBuffer::operator=(ScreenBuffer && other) noexcept
 
 std::error_code ScreenBuffer::reserve(ScreenBufferCapacity capacity) noexcept
 {
-    if (capacity.getMaxCols() == 0u or capacity.getMaxRows() == 0u) {
-        return make_error_code(errc::invalid_argument);
-    }
+    if (capacity.getMaxCols() == 0u or capacity.getMaxRows() == 0u) { return make_error_code(errc::invalid_argument); }
     const std::size_t max_cells = static_cast<std::size_t>(capacity.getMaxCols()) * capacity.getMaxRows();
     try {
         m_cells.reserve(max_cells);
@@ -47,8 +44,7 @@ std::error_code ScreenBuffer::reserve(ScreenBufferCapacity capacity) noexcept
     return {};
 }
 
-std::error_code ScreenBuffer::extractText(
-    GridPosition start, GridPosition end, std::pmr::string & out) const noexcept
+std::error_code ScreenBuffer::extractText(GridPosition start, GridPosition end, std::pmr::string & out) const noexcept
 {
     out.clear();
     if (this->empty()) { return {}; }
@@ -89,10 +85,8 @@ StorageRequirements storage_requirements_of<ScreenBuffer>(ScreenBufferCapacity c
 {
     if (capacity.getMaxCols() == 0u or capacity.getMaxRows() == 0u) { return {}; }
     const std::size_t max_cells = static_cast<std::size_t>(capacity.getMaxCols()) * capacity.getMaxRows();
-    return details::container_overhead(3u) +
-        storage_requirements_of<Cell>(max_cells) +
-        storage_requirements_of<std::uint8_t>(capacity.getMaxRows()) +
-        storage_requirements_of<char>(capacity.getMaxTitleBytes() + 32u);
+    return details::container_overhead(3u) + storage_requirements_of<Cell>(max_cells) +
+        storage_requirements_of<std::uint8_t>(capacity.getMaxRows()) + storage_requirements_of<char>(capacity.getMaxTitleBytes() + 32u);
 }
 
 } // namespace lcf::vterm

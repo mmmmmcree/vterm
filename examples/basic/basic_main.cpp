@@ -1,5 +1,4 @@
 #include <vterm/VirtualTerminal.h>
-#include <vterm/utils/color.h>
 
 #include <atomic>
 #include <cstddef>
@@ -59,18 +58,11 @@ int main()
     const vt::TerminalSnapshot snap = term.getSnapshot();
     std::cout << std::format(
         "Title: \"{}\" | Size: {}x{} | Cursor: ({},{}) | Screen wakes: {} | Reply wakes: {}\n",
-        screen.getTitle(),
-        snap.getSize().getCols(),
-        snap.getSize().getRows(),
-        snap.getCursor().getRow(),
-        snap.getCursor().getCol(),
-        screen_wakes.m_count.load(std::memory_order_relaxed),
-        reply_wakes.m_count.load(std::memory_order_relaxed));
+        screen.getTitle(), snap.getSize().getCols(), snap.getSize().getRows(), snap.getCursor().getRow(), snap.getCursor().getCol(),
+        screen_wakes.m_count.load(std::memory_order_relaxed), reply_wakes.m_count.load(std::memory_order_relaxed));
     std::pmr::string extracted;
     (void)screen.extractText({0u, 0u}, {2u, 59u}, extracted);
     std::cout << extracted << '\n';
-    std::cout << std::format("Encoded Shift+Enter bytes: {} | Captured reply bytes: {}\n",
-        term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModFlags::eShift}).size(),
-        replies.size());
+    std::cout << std::format("Encoded Shift+Enter bytes: {} | Captured reply bytes: {}\n", term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModFlags::eShift}).size(), replies.size());
     return 0;
 }

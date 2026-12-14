@@ -1,0 +1,49 @@
+#pragma once
+
+#include <vterm/config/macros.h>
+#include <vterm/declarations/enums.h>
+#include <vterm/declarations/structs.h>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <utility>
+
+LCF_VTERM_EXPORT
+namespace lcf::vterm {
+
+constexpr Rgb xterm_color_to_rgb(std::uint8_t index) noexcept
+{
+    constexpr std::uint8_t k_ansi16_count = 16u;
+    constexpr std::uint8_t k_grayscale_start = 232u;
+    constexpr std::uint8_t k_grayscale_base = 8u;
+    constexpr std::uint8_t k_grayscale_step = 10u;
+    constexpr std::uint8_t k_cube_stride = 6u;
+    constexpr std::uint8_t k_cube_plane = k_cube_stride * k_cube_stride;
+    constexpr std::array<Rgb, k_ansi16_count> k_ansi16 {{
+        {12, 12, 12}, {197, 15, 31}, {19, 161, 14}, {193, 156, 0},
+        {0, 55, 218}, {136, 23, 152}, {58, 150, 221}, {204, 204, 204},
+        {118, 118, 118}, {231, 72, 86}, {22, 198, 12}, {249, 241, 165},
+        {59, 120, 255}, {180, 0, 158}, {97, 214, 214}, {242, 242, 242},
+    }};
+    if (index < k_ansi16_count) { return k_ansi16[index]; }
+    if (index >= k_grayscale_start) {
+        const auto gray = static_cast<std::uint8_t>(k_grayscale_base + (index - k_grayscale_start) * k_grayscale_step);
+        return {gray, gray, gray};
+    }
+    constexpr std::array<std::uint8_t, k_cube_stride> k_cube {0u, 95u, 135u, 175u, 215u, 255u};
+    const auto cube_index = static_cast<std::uint8_t>(index - k_ansi16_count);
+    return {k_cube[cube_index / k_cube_plane], k_cube[(cube_index / k_cube_stride) % k_cube_stride], k_cube[cube_index % k_cube_stride]};
+}
+
+constexpr Rgb xterm_color_to_rgb(IndexedColor index) noexcept { return xterm_color_to_rgb(std::to_underlying(index)); }
+
+constexpr std::optional<Rgb> to_rgb(Color color) noexcept
+{
+    if (const auto index = color.getIndex()) { return xterm_color_to_rgb(*index); }
+    return color.getRgb();
+}
+
+constexpr Rgb resolve_rgb(Color color, Rgb fallback) noexcept { return to_rgb(color).value_or(fallback); }
+
+} // namespace lcf::vterm

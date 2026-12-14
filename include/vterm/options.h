@@ -1,0 +1,92 @@
+#pragma once
+
+#include <vterm/config/defaults.h>
+#include <vterm/config/macros.h>
+#include <vterm/declarations/enums.h>
+#include <vterm/declarations/structs.h>
+#include <vterm/utils/AnyWakeableRef.h>
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <memory>
+#include <memory_resource>
+#include <utility>
+
+LCF_VTERM_EXPORT
+namespace lcf::vterm {
+
+class VirtualTerminalOptions
+{
+    using Self = VirtualTerminalOptions;
+    static constexpr std::size_t k_wake_target_count = 3u;
+public:
+    constexpr ~VirtualTerminalOptions() noexcept = default;
+    constexpr VirtualTerminalOptions() noexcept = default;
+    constexpr VirtualTerminalOptions(const VirtualTerminalOptions &) = default;
+    constexpr VirtualTerminalOptions(VirtualTerminalOptions &&) noexcept = default;
+    constexpr VirtualTerminalOptions & operator=(const VirtualTerminalOptions &) = default;
+    constexpr VirtualTerminalOptions & operator=(VirtualTerminalOptions &&) noexcept = default;
+public:
+    constexpr Self & setSize(TerminalSize size) noexcept { m_size = size; return *this; }
+    constexpr Self & setMaxSize(TerminalSize max_size) noexcept { m_max_size = max_size; return *this; }
+    constexpr Self & setMaxScrollbackLines(std::size_t max_lines) noexcept { m_max_scrollback_lines = max_lines; return *this; }
+    constexpr Self & setScrollbackCellCapacity(std::size_t cell_capacity) noexcept { m_scrollback_cell_capacity = cell_capacity; return *this; }
+    constexpr Self & setReplyBufferBytes(std::size_t bytes) noexcept { m_reply_buffer_bytes = bytes; return *this; }
+    constexpr Self & setDefaultForeground(Rgb rgb) noexcept { m_default_foreground = rgb; return *this; }
+    constexpr Self & setDefaultBackground(Rgb rgb) noexcept { m_default_background = rgb; return *this; }
+    constexpr Self & setWakeTarget(WakeTargetKind wake_target_kind, AnyWakeableRef wake_target) noexcept
+    {
+        const std::size_t index = std::to_underlying(wake_target_kind);
+        assert(index < m_wake_targets.size());
+        m_wake_targets[index] = wake_target;
+        return *this;
+    }
+    constexpr Self & setMemoryResource(std::pmr::memory_resource & resource) noexcept
+    { m_memory_resource_p = std::addressof(resource); return *this; }
+public:
+    constexpr TerminalSize getSize() const noexcept { return m_size; }
+    constexpr TerminalSize getMaxSize() const noexcept { return m_max_size; }
+    constexpr TerminalSize getEffectiveMaxSize() const noexcept
+    {
+        return TerminalSize {
+            .m_cols = std::max(m_size.getCols(), m_max_size.getCols()),
+            .m_rows = std::max(m_size.getRows(), m_max_size.getRows()),
+        };
+    }
+    constexpr ScreenBufferCapacity getScreenBufferCapacity() const noexcept
+    {
+        const TerminalSize max_sz = this->getEffectiveMaxSize();
+        return ScreenBufferCapacity {
+            .m_max_cols = max_sz.getCols(),
+            .m_max_rows = max_sz.getRows(),
+            .m_max_title_bytes = config::k_default_title_max_bytes,
+        };
+    }
+    constexpr std::size_t getMaxScrollbackLines() const noexcept { return m_max_scrollback_lines; }
+    constexpr std::size_t getScrollbackCellCapacity() const noexcept { return m_scrollback_cell_capacity; }
+    constexpr std::size_t getReplyBufferBytes() const noexcept { return m_reply_buffer_bytes; }
+    constexpr Rgb getDefaultForeground() const noexcept { return m_default_foreground; }
+    constexpr Rgb getDefaultBackground() const noexcept { return m_default_background; }
+    constexpr AnyWakeableRef getWakeTarget(WakeTargetKind wake_target_kind) const noexcept
+    {
+        const std::size_t index = std::to_underlying(wake_target_kind);
+        assert(index < m_wake_targets.size());
+        return m_wake_targets[index];
+    }
+    std::pmr::memory_resource & getMemoryResource() const noexcept
+    { return m_memory_resource_p ? *m_memory_resource_p : *std::pmr::get_default_resource(); }
+private:
+    TerminalSize m_size {.m_cols = config::k_default_cols, .m_rows = config::k_default_rows};
+    TerminalSize m_max_size {.m_cols = config::k_default_max_cols, .m_rows = config::k_default_max_rows};
+    std::size_t m_max_scrollback_lines = config::k_default_max_scrollback_lines;
+    std::size_t m_scrollback_cell_capacity = config::k_default_scrollback_cell_capacity;
+    std::size_t m_reply_buffer_bytes = config::k_default_reply_buffer_bytes;
+    Rgb m_default_foreground = config::k_default_foreground;
+    Rgb m_default_background = config::k_default_background;
+    std::array<AnyWakeableRef, k_wake_target_count> m_wake_targets {};
+    std::pmr::memory_resource * m_memory_resource_p = nullptr;
+};
+
+} // namespace lcf::vterm

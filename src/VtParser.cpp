@@ -58,7 +58,10 @@ void VtParser::feed(std::string_view bytes, VtSink & sink) noexcept
                 }
             } break;
             case State::eDcsIgnore: { this->handleDcsIgnore(byte); } break;
-            case State::eDcsEscape: { m_state = (byte == '\\') ? State::eGround : State::eDcsIgnore; } break;
+            case State::eDcsEscape: {
+                if (byte == '\\') { m_state = State::eGround; }
+                else { m_state = State::eDcsIgnore; }
+            } break;
         }
     }
 }

@@ -19,7 +19,11 @@ struct CsiSequence
         if (index >= m_param_count or m_params[index] == 0u) { return default_value; }
         return m_params[index];
     }
-    std::uint16_t rawParam(std::size_t index) const noexcept { return (index < m_param_count) ? m_params[index] : static_cast<std::uint16_t>(0u); }
+    std::uint16_t rawParam(std::size_t index) const noexcept
+    {
+        if (index < m_param_count) { return m_params[index]; }
+        return 0u;
+    }
     std::span<const std::uint16_t> params() const noexcept { return std::span {m_params}.first(m_param_count); }
     bool hasColonAfter(std::size_t index) const noexcept { return index < k_max_params and ((m_colon_mask & (1u << index)) != 0u); }
 

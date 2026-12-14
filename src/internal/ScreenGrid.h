@@ -6,6 +6,7 @@
 
 #include "internal/ScrollbackRing.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
@@ -85,19 +86,25 @@ public:
             .m_blinking = m_cursor_blinking,
         };
     }
-    bool isAlternateScreen() const noexcept { return m_using_alternate; }
+    bool isAlternateScreen() const noexcept { return m_active_screen == k_alt_screen; }
     bool isAutoWrap() const noexcept { return m_auto_wrap; }
     bool isOriginMode() const noexcept { return m_origin_mode; }
     bool isCursorVisible() const noexcept { return m_cursor_visible; }
     bool isDecGraphics() const noexcept { return m_dec_graphics; }
-    std::size_t getScrollbackCount() const noexcept { return m_using_alternate ? 0u : m_scrollback.size(); }
+    std::size_t getScrollbackCount() const noexcept
+    {
+        if (m_active_screen == k_alt_screen) { return 0u; }
+        return m_scrollback.size();
+    }
     void copyViewport(std::size_t requested_scroll_offset, std::pmr::vector<Cell> & cells_out, std::pmr::vector<std::uint8_t> & wrapped_out, std::size_t & actual_scroll_offset_out) const;
 private:
+    static constexpr std::size_t k_primary_screen = 0u;
+    static constexpr std::size_t k_alt_screen = 1u;
     Cell blankCell() const noexcept;
-    std::span<Cell> activeCells() noexcept { return m_using_alternate ? m_alt_cells : m_primary_cells; }
-    std::span<const Cell> activeCells() const noexcept { return m_using_alternate ? m_alt_cells : m_primary_cells; }
-    std::span<std::uint8_t> activeWrapped() noexcept { return m_using_alternate ? m_alt_wrapped : m_primary_wrapped; }
-    std::span<const std::uint8_t> activeWrapped() const noexcept { return m_using_alternate ? m_alt_wrapped : m_primary_wrapped; }
+    std::span<Cell> activeCells() noexcept { return m_cells[m_active_screen]; }
+    std::span<const Cell> activeCells() const noexcept { return m_cells[m_active_screen]; }
+    std::span<std::uint8_t> activeWrapped() noexcept { return m_wrapped[m_active_screen]; }
+    std::span<const std::uint8_t> activeWrapped() const noexcept { return m_wrapped[m_active_screen]; }
     std::span<Cell> rowSpan(std::uint16_t row) noexcept;
     std::span<const Cell> rowSpan(std::uint16_t row) const noexcept;
     void clearWideOverlap(std::uint16_t row, std::uint16_t col) noexcept;
@@ -108,25 +115,22 @@ private:
 private:
     TerminalSize m_size {};
     TerminalSize m_max_size {};
-    std::pmr::vector<Cell> m_primary_cells;
-    std::pmr::vector<Cell> m_alt_cells;
-    std::pmr::vector<std::uint8_t> m_primary_wrapped;
-    std::pmr::vector<std::uint8_t> m_alt_wrapped;
+    std::array<std::pmr::vector<Cell>, 2> m_cells;
+    std::array<std::pmr::vector<std::uint8_t>, 2> m_wrapped;
     ScrollbackRing m_scrollback;
     TextStyle m_style {};
-    SavedCursorState m_saved_primary {};
-    SavedCursorState m_saved_alt {};
+    std::array<SavedCursorState, 2> m_saved_cursor {};
     std::uint16_t m_cursor_row = 0;
     std::uint16_t m_cursor_col = 0;
     std::uint16_t m_scroll_top = 0;
     std::uint16_t m_scroll_bottom = 0;
+    std::size_t m_active_screen = k_primary_screen;
     CursorShape m_cursor_shape = CursorShape::eBlock;
     bool m_cursor_visible = true;
     bool m_cursor_blinking = true;
     bool m_auto_wrap = true;
     bool m_origin_mode = false;
     bool m_pending_wrap = false;
-    bool m_using_alternate = false;
     bool m_dec_graphics = false;
 };
 

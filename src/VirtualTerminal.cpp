@@ -99,10 +99,23 @@ std::size_t colon_group_end(const CsiSequence & seq, std::size_t start_index) no
     return end;
 }
 
+constexpr void assign_mouse_mode(MouseTrackingMode & target, MouseTrackingMode mode, bool enabled) noexcept
+{
+    target = MouseTrackingMode::eNone;
+    if (enabled) { target = mode; }
+}
+
+constexpr unsigned decrqm_status(bool enabled) noexcept
+{
+    if (enabled) { return 1u; }
+    return 2u;
+}
+
 void apply_extended_color(const CsiSequence & seq, std::size_t & index, Color & target) noexcept
 {
     const bool colon_form = seq.hasColonAfter(index);
-    const std::size_t group_end = colon_form ? colon_group_end(seq, index) : (seq.m_param_count - 1u);
+    std::size_t group_end = seq.m_param_count - 1u;
+    if (colon_form) { group_end = colon_group_end(seq, index); }
     if (index >= group_end) { return; }
 
     const std::uint16_t mode = seq.m_params[++index];
@@ -126,7 +139,8 @@ void apply_extended_color(const CsiSequence & seq, std::size_t & index, Color & 
     const std::uint8_t r = clamp_channel(seq.m_params[index + 1u]);
     const std::uint8_t g = clamp_channel(seq.m_params[index + 2u]);
     const std::uint8_t b = clamp_channel(seq.m_params[index + 3u]);
-    index = colon_form ? group_end : (index + 3u);
+    if (colon_form) { index = group_end; }
+    else { index += 3u; }
     target = Color {r, g, b};
 }
 
@@ -137,7 +151,8 @@ void apply_sgr_sequence(TextStyle & style, const CsiSequence & seq) noexcept
         const unsigned code = seq.m_params[i];
         if (code == 4u and seq.hasColonAfter(i)) {
             const std::size_t group_end = colon_group_end(seq, i);
-            const unsigned sub = (i + 1u <= group_end) ? seq.m_params[i + 1u] : 1u;
+            unsigned sub = 1u;
+            if (i + 1u <= group_end) { sub = seq.m_params[i + 1u]; }
             if (sub == 0u) { style.m_flags &= ~TextStyleFlags::eUnderline; }
             else { style.m_flags |= TextStyleFlags::eUnderline; }
             i = group_end;
@@ -675,7 +690,8 @@ void VirtualTerminalImpl::onCsi(const CsiSequence & seq) noexcept
         case 'T': { m_grid.scrollDown(seq.param(0u, 1u)); m_batch_mutated = true; } break;
         case 'r': {
             const auto top = static_cast<std::uint16_t>(seq.param(0u, 1u) - 1u);
-            const auto bottom = (seq.rawParam(1u) == 0u) ? static_cast<std::uint16_t>(0u) : static_cast<std::uint16_t>(seq.rawParam(1u) - 1u);
+            std::uint16_t bottom = seq.rawParam(1u);
+            if (bottom > 0u) { --bottom; }
             m_grid.setScrollRegion(top, bottom);
             m_batch_mutated = true;
         } break;
@@ -744,10 +760,10 @@ void VirtualTerminalImpl::handleDecPrivateMode(std::uint16_t mode, bool enabled)
             else { m_grid.leaveAlternateScreen(true); }
             m_batch_mutated = true;
         } break;
-        case 9u: { m_mouse_mode = enabled ? MouseTrackingMode::eX10 : MouseTrackingMode::eNone; } break;
-        case 1000u: { m_mouse_mode = enabled ? MouseTrackingMode::eNormal : MouseTrackingMode::eNone; } break;
-        case 1002u: { m_mouse_mode = enabled ? MouseTrackingMode::eButtonEvent : MouseTrackingMode::eNone; } break;
-        case 1003u: { m_mouse_mode = enabled ? MouseTrackingMode::eAnyEvent : MouseTrackingMode::eNone; } break;
+        case 9u: { assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eX10, enabled); } break;
+        case 1000u: { assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eNormal, enabled); } break;
+        case 1002u: { assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eButtonEvent, enabled); } break;
+        case 1003u: { assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eAnyEvent, enabled); } break;
         case 1004u: { m_focus_reporting = enabled; } break;
         case 1006u: { m_sgr_mouse = enabled; } break;
         case 2004u: { m_bracketed_paste = enabled; } break;
@@ -763,14 +779,14 @@ void VirtualTerminalImpl::handleDecRequestMode(std::uint16_t mode) noexcept
 {
     unsigned status = 0u;
     switch (mode) {
-        case 1u: { status = m_app_cursor_keys ? 1u : 2u; } break;
-        case 7u: { status = m_grid.isAutoWrap() ? 1u : 2u; } break;
-        case 25u: { status = m_grid.isCursorVisible() ? 1u : 2u; } break;
-        case 1004u: { status = m_focus_reporting ? 1u : 2u; } break;
-        case 1006u: { status = m_sgr_mouse ? 1u : 2u; } break;
-        case 1049u: { status = m_grid.isAlternateScreen() ? 1u : 2u; } break;
-        case 2004u: { status = m_bracketed_paste ? 1u : 2u; } break;
-        case 2026u: { status = m_sync_output ? 1u : 2u; } break;
+        case 1u: { status = decrqm_status(m_app_cursor_keys); } break;
+        case 7u: { status = decrqm_status(m_grid.isAutoWrap()); } break;
+        case 25u: { status = decrqm_status(m_grid.isCursorVisible()); } break;
+        case 1004u: { status = decrqm_status(m_focus_reporting); } break;
+        case 1006u: { status = decrqm_status(m_sgr_mouse); } break;
+        case 1049u: { status = decrqm_status(m_grid.isAlternateScreen()); } break;
+        case 2004u: { status = decrqm_status(m_bracketed_paste); } break;
+        case 2026u: { status = decrqm_status(m_sync_output); } break;
         default: { status = 0u; } break;
     }
     std::array<char, 32> buf {};
@@ -876,7 +892,8 @@ TerminalModeFlags VirtualTerminalImpl::currentModesUnlocked() const noexcept
 
 std::uint32_t VirtualTerminalImpl::activeKittyFlagsUnlocked() const noexcept
 {
-    return (m_kitty_depth > 0u) ? m_kitty_stack[m_kitty_depth - 1u] : 0u;
+    if (m_kitty_depth == 0u) { return 0u; }
+    return m_kitty_stack[m_kitty_depth - 1u];
 }
 
 template <WakeTargetKind wake_target_kind>

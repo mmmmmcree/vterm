@@ -45,7 +45,10 @@ EncodedInput format_encoded(std::format_string<Args...> fmt, Args &&... args) no
 
 EncodedInput encode_letter_key(char letter, KeyModFlags mods, bool app_mode) noexcept
 {
-    if (mods == KeyModFlags::eNone) { return format_encoded("{}{}", app_mode ? "\x1BO" : "\x1B[", letter); }
+    if (mods == KeyModFlags::eNone) {
+        if (app_mode) { return format_encoded("\x1BO{}", letter); }
+        return format_encoded("\x1B[{}", letter);
+    }
     return format_encoded("\x1B[1;{}{}", xterm_modifier_param(mods), letter);
 }
 
@@ -66,7 +69,8 @@ EncodedInput encode_ctrl_char(char32_t cp, KeyModFlags mods, std::uint32_t kitty
     const bool has_shift = has_flags(mods, KeyModFlags::eShift);
     const bool has_alt = has_flags(mods, KeyModFlags::eAlt);
     if (kitty_flags != 0u and (has_shift or has_alt) and cp >= 0x20u and cp <= 0x7Eu) {
-        const char32_t lower = (cp >= U'A' and cp <= U'Z') ? (cp + 32u) : cp;
+        char32_t lower = cp;
+        if (lower >= U'A' and lower <= U'Z') { lower += 32u; }
         return format_encoded("\x1B[{};{}u", static_cast<unsigned>(lower), xterm_modifier_param(mods));
     }
 
@@ -187,12 +191,15 @@ std::error_code encode_paste_input(std::string_view utf8_text, TerminalModeFlags
     const bool bracketed = has_flags(modes, TerminalModeFlags::eBracketedPaste);
     try {
         out.clear();
-        out.reserve(utf8_text.size() + (bracketed ? 12u : 0u));
+        std::size_t reserve_bytes = utf8_text.size();
+        if (bracketed) { reserve_bytes += 12u; }
+        out.reserve(reserve_bytes);
         if (bracketed) { out.append("\x1B[200~"); }
         for (std::size_t i = 0u; i < utf8_text.size(); ++i) {
             if (bracketed and utf8_text.substr(i).starts_with("\x1B[201~")) { i += 5u; continue; }
             if (utf8_text[i] == '\r' and i + 1u < utf8_text.size() and utf8_text[i + 1u] == '\n') {
-                out.push_back(bracketed ? '\n' : '\r');
+                if (bracketed) { out.push_back('\n'); }
+                else { out.push_back('\r'); }
                 ++i;
                 continue;
             }
@@ -221,7 +228,8 @@ EncodedInput encode_mouse_input(MouseEvent event, TerminalModeFlags modes, Mouse
     const unsigned row = static_cast<unsigned>(event.getRow()) + 1u;
 
     if (has_flags(modes, TerminalModeFlags::eSgrMouse)) {
-        const char suffix = (event.getKind() == MouseEventKind::eRelease) ? 'm' : 'M';
+        char suffix = 'M';
+        if (event.getKind() == MouseEventKind::eRelease) { suffix = 'm'; }
         return format_encoded("\x1B[<{};{};{}{}", cb, col, row, suffix);
     }
 
@@ -236,7 +244,8 @@ EncodedInput encode_mouse_input(MouseEvent event, TerminalModeFlags modes, Mouse
 EncodedInput encode_focus_input(bool focused, TerminalModeFlags modes) noexcept
 {
     if (not has_flags(modes, TerminalModeFlags::eFocusReporting)) { return {}; }
-    return make_literal(focused ? "\x1B[I" : "\x1B[O");
+    if (focused) { return make_literal("\x1B[I"); }
+    return make_literal("\x1B[O");
 }
 
 } // namespace lcf::vterm::details

@@ -83,7 +83,8 @@ std::optional<char32_t> Utf8StreamDecoder::push(unsigned char byte) noexcept
 
     if ((byte & 0xC0u) != 0x80u) {
         this->reset();
-        return (byte < 0x80u) ? static_cast<char32_t>(byte) : k_replacement_char;
+        if (byte < 0x80u) { return static_cast<char32_t>(byte); }
+        return k_replacement_char;
     }
 
     m_codepoint = (m_codepoint << 6u) | static_cast<char32_t>(byte & 0x3Fu);

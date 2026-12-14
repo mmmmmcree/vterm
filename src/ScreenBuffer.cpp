@@ -57,8 +57,10 @@ std::error_code ScreenBuffer::extractText(GridPosition start, GridPosition end, 
 
     try {
         for (std::uint16_t row = first_row; row <= last_row; ++row) {
-            const std::uint16_t c0 = (row == first_row) ? std::min(start.getCol(), max_col) : static_cast<std::uint16_t>(0u);
-            const std::uint16_t c1 = (row == last_row) ? std::min(end.getCol(), max_col) : max_col;
+            std::uint16_t c0 = 0u;
+            if (row == first_row) { c0 = std::min(start.getCol(), max_col); }
+            std::uint16_t c1 = max_col;
+            if (row == last_row) { c1 = std::min(end.getCol(), max_col); }
             const std::span<const Cell> cells = this->getRow(row);
 
             std::size_t line_end = static_cast<std::size_t>(c1) + 1u;

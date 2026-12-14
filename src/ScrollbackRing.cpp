@@ -27,8 +27,11 @@ void ScrollbackRing::pushRow(std::span<const Cell> row_cells, bool wrapped) noex
     if (m_row_count == m_rows.size()) { this->evictOldestRow(); }
 
     std::size_t reserved = 0u;
-    const std::size_t offset = (count > 0u) ? this->reserveCells(count, reserved) : 0u;
-    if (count > 0u) { stdr::copy(row_cells.first(count), m_cells.begin() + static_cast<std::ptrdiff_t>(offset)); }
+    std::size_t offset = 0u;
+    if (count > 0u) {
+        offset = this->reserveCells(count, reserved);
+        stdr::copy(row_cells.first(count), m_cells.begin() + static_cast<std::ptrdiff_t>(offset));
+    }
 
     const std::size_t slot_index = (m_row_head + m_row_count) % m_rows.size();
     m_rows[slot_index] = RowSlot {
@@ -87,10 +90,13 @@ std::size_t ScrollbackRing::reserveCells(std::size_t count, std::size_t & reserv
     const std::size_t cap = m_cells.size();
     while (true) {
         const std::size_t contiguous_tail = cap - m_cell_tail;
-        const bool wraps = (count > contiguous_tail);
-        const std::size_t needed = wraps ? (contiguous_tail + count) : count;
+        std::size_t needed = count;
+        std::size_t offset = m_cell_tail;
+        if (count > contiguous_tail) {
+            needed += contiguous_tail;
+            offset = 0u;
+        }
         if (needed <= cap - m_cell_used) {
-            const std::size_t offset = wraps ? 0u : m_cell_tail;
             m_cell_tail = (offset + count) % cap;
             m_cell_used += needed;
             reserved_out = needed;

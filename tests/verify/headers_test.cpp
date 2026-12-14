@@ -331,3 +331,27 @@ TEST(VirtualTerminalApi, ResizePreservesContentAndClipsWideEdge)
     EXPECT_EQ(screen.getCell(0u, 0u).getCodepoint(), U'A');
     EXPECT_EQ(screen.getCell(0u, 1u).getCodepoint(), U'B');
 }
+
+TEST(VirtualTerminalApi, VerticalResizeAnchorsCursorWithScrollback)
+{
+    auto expected = vt::make_virtual_terminal(vt::VirtualTerminalOptions {}.setSize({20u, 6u}).setMaxScrollbackLines(32u));
+    ASSERT_TRUE(expected.has_value());
+    vt::VirtualTerminal term = std::move(*expected);
+
+    term.feed("R0\r\nR1\r\nR2\r\nR3\r\nR4\r\nPROMPT>");
+    ASSERT_EQ(term.resize({20u, 4u}), std::error_code {});
+
+    vt::ScreenBuffer screen;
+    ASSERT_TRUE(term.readScreen(screen).value_or(false));
+    EXPECT_EQ(screen.getScrollbackCount(), 2u);
+    EXPECT_EQ(trim_right(row_ascii(screen, 0u)), "R2");
+    EXPECT_EQ(trim_right(row_ascii(screen, 3u)), "PROMPT>");
+    EXPECT_EQ(screen.getCursor().getRow(), 3u);
+
+    ASSERT_EQ(term.resize({20u, 6u}), std::error_code {});
+    ASSERT_TRUE(term.readScreen(screen).value_or(false));
+    EXPECT_EQ(screen.getScrollbackCount(), 0u);
+    EXPECT_EQ(trim_right(row_ascii(screen, 0u)), "R0");
+    EXPECT_EQ(trim_right(row_ascii(screen, 5u)), "PROMPT>");
+    EXPECT_EQ(screen.getCursor().getRow(), 5u);
+}

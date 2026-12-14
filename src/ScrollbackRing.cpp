@@ -43,6 +43,28 @@ void ScrollbackRing::pushRow(std::span<const Cell> row_cells, bool wrapped) noex
     ++m_row_count;
 }
 
+bool ScrollbackRing::popNewestRow(std::span<Cell> dest, bool & wrapped) noexcept
+{
+    if (m_row_count == 0u or m_rows.empty()) { return false; }
+    const std::size_t newest_idx = (m_row_head + m_row_count - 1u) % m_rows.size();
+    this->copyRow(m_row_count - 1u, dest, wrapped);
+    const RowSlot & newest = m_rows[newest_idx];
+    --m_row_count;
+    if (m_row_count == 0u) {
+        m_row_head = 0u;
+        m_cell_head = 0u;
+        m_cell_tail = 0u;
+        m_cell_used = 0u;
+        return true;
+    }
+    if (newest.m_cell_reserved > 0u and not m_cells.empty()) {
+        const std::size_t cap = m_cells.size();
+        m_cell_tail = (m_cell_tail + cap - (newest.m_cell_reserved % cap)) % cap;
+        m_cell_used -= newest.m_cell_reserved;
+    }
+    return true;
+}
+
 void ScrollbackRing::copyRow(std::size_t logical_index, std::span<Cell> dest, bool & wrapped) const noexcept
 {
     stdr::fill(dest, Cell {});

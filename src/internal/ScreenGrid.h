@@ -111,6 +111,8 @@ private:
     void clearRows(std::uint16_t first_row, std::uint16_t last_row_inclusive) noexcept;
     void scrollRegionUp(std::uint16_t top, std::uint16_t bottom, std::uint16_t count, bool push_scrollback) noexcept;
     void scrollRegionDown(std::uint16_t top, std::uint16_t bottom, std::uint16_t count) noexcept;
+    std::uint16_t pushOverflowToScrollback(std::uint16_t new_rows) noexcept;
+    std::uint16_t pullRowsFromScrollback(std::uint16_t old_rows, std::uint16_t new_rows) noexcept;
     void resizeBuffer(std::pmr::vector<Cell> & cells, std::pmr::vector<std::uint8_t> & wrapped, TerminalSize old_size, TerminalSize new_size) noexcept;
 private:
     TerminalSize m_size {};

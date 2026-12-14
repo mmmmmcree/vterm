@@ -38,9 +38,22 @@ constexpr std::array<CodepointRange, 22> k_zero_width_ranges {{
     {0x05C1u, 0x05C2u}, {0x05C4u, 0x05C5u}, {0x05C7u, 0x05C7u}, {0x0610u, 0x061Au},
     {0x064Bu, 0x065Fu}, {0x0670u, 0x0670u}, {0x1AB0u, 0x1AFFu}, {0x1DC0u, 0x1DFFu},
     {0x200Bu, 0x200Fu}, {0x202Au, 0x202Eu}, {0x2060u, 0x206Fu}, {0x20D0u, 0x20FFu},
-    {0xFE00u, 0xFE0Fu}, {0xFE20u, 0xFE2Fu}, {0xFEFFu, 0xFEFFu}, {0xE0100u, 0xE01EFu},
-    {0x1F3FBu, 0x1F3FFu}, {0xE0001u, 0xE007Fu},
+    {0xFE00u, 0xFE0Fu}, {0xFE20u, 0xFE2Fu}, {0xFEFFu, 0xFEFFu}, {0x1F3FBu, 0x1F3FFu},
+    {0xE0001u, 0xE007Fu}, {0xE0100u, 0xE01EFu},
 }};
+
+template <std::size_t N>
+constexpr bool ranges_are_sorted(const std::array<CodepointRange, N> & ranges) noexcept
+{
+    for (std::size_t i = 0u; i < N; ++i) {
+        if (ranges[i].m_first > ranges[i].m_last) { return false; }
+        if (i > 0u and ranges[i - 1u].m_last >= ranges[i].m_first) { return false; }
+    }
+    return true;
+}
+
+static_assert(ranges_are_sorted(k_wide_ranges));
+static_assert(ranges_are_sorted(k_zero_width_ranges));
 
 template <std::size_t N>
 constexpr bool in_sorted_ranges(const std::array<CodepointRange, N> & ranges, char32_t cp) noexcept

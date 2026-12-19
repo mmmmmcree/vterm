@@ -35,23 +35,19 @@ public:
     constexpr Self & setReplyBufferBytes(std::size_t bytes) noexcept { m_reply_buffer_bytes = bytes; return *this; }
     constexpr Self & setDefaultForeground(Rgb rgb) noexcept { m_default_foreground = rgb; return *this; }
     constexpr Self & setDefaultBackground(Rgb rgb) noexcept { m_default_background = rgb; return *this; }
-    constexpr Self & setWakeTarget(WakeTargetKind wake_target_kind, AnyWakeableRef wake_target) noexcept
+    constexpr Self & setWakeTarget(WakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept
     {
-        if (const std::size_t index = std::to_underlying(wake_target_kind); index < m_wake_targets.size()) {
-            m_wake_targets[index] = wake_target;
-        }
+        if (const std::size_t index = std::to_underlying(wake_target_kind); index < m_wake_targets.size()) { m_wake_targets[index] = wake_target; }
         return *this;
     }
     constexpr Self & setMemoryResource(std::pmr::memory_resource & resource) noexcept { m_memory_resource_p = std::addressof(resource); return *this; }
+    constexpr Self & clearMemoryResource() noexcept { m_memory_resource_p = nullptr; return *this; }
 public:
     constexpr TerminalSize getSize() const noexcept { return m_size; }
     constexpr TerminalSize getMaxSize() const noexcept { return m_max_size; }
     constexpr TerminalSize getEffectiveMaxSize() const noexcept
     {
-        return TerminalSize {
-            .m_cols = std::max(m_size.getCols(), m_max_size.getCols()),
-            .m_rows = std::max(m_size.getRows(), m_max_size.getRows()),
-        };
+        return TerminalSize {.m_cols = std::max(m_size.getCols(), m_max_size.getCols()), .m_rows = std::max(m_size.getRows(), m_max_size.getRows())};
     }
     constexpr ScreenBufferCapacity getScreenBufferCapacity() const noexcept
     {
@@ -67,7 +63,7 @@ public:
     constexpr std::size_t getReplyBufferBytes() const noexcept { return m_reply_buffer_bytes; }
     constexpr Rgb getDefaultForeground() const noexcept { return m_default_foreground; }
     constexpr Rgb getDefaultBackground() const noexcept { return m_default_background; }
-    constexpr AnyWakeableRef getWakeTarget(WakeTargetKind wake_target_kind) const noexcept
+    constexpr utils::AnyWakeableRef getWakeTarget(WakeTargetKind wake_target_kind) const noexcept
     {
         if (const std::size_t index = std::to_underlying(wake_target_kind); index < m_wake_targets.size()) { return m_wake_targets[index]; }
         return {};
@@ -85,7 +81,7 @@ private:
     std::size_t m_reply_buffer_bytes = config::k_default_reply_buffer_bytes;
     Rgb m_default_foreground = config::k_default_foreground;
     Rgb m_default_background = config::k_default_background;
-    std::array<AnyWakeableRef, k_wake_target_count> m_wake_targets {};
+    std::array<utils::AnyWakeableRef, k_wake_target_count> m_wake_targets {};
     std::pmr::memory_resource * m_memory_resource_p = nullptr;
 };
 

@@ -1,12 +1,13 @@
 #include "internal/VtParser.h"
 
 #include <algorithm>
+#include <limits>
 
 namespace lcf::vterm::details {
 
 namespace {
 
-constexpr unsigned k_csi_param_max = 65535u;
+constexpr unsigned k_csi_param_max = std::numeric_limits<std::uint16_t>::max();
 
 bool is_c0_control(unsigned char byte) noexcept { return byte < 0x20u; }
 bool is_csi_final(unsigned char byte) noexcept { return byte >= 0x40u and byte <= 0x7Eu; }
@@ -181,7 +182,9 @@ void VtParser::pushCsiDigit(unsigned char byte) noexcept
 
 void VtParser::advanceCsiParam(bool is_colon) noexcept
 {
-    if (is_colon and m_csi.m_param_count < CsiSequence::k_max_params) { m_csi.m_colon_mask = static_cast<std::uint16_t>(m_csi.m_colon_mask | (1u << m_csi.m_param_count)); }
+    if (is_colon and m_csi.m_param_count < CsiSequence::k_max_params) {
+        m_csi.m_colon_mask = static_cast<std::uint16_t>(m_csi.m_colon_mask | (1u << m_csi.m_param_count));
+    }
     if (m_csi.m_param_count < CsiSequence::k_max_params) { ++m_csi.m_param_count; }
     m_csi_has_digit = true;
 }

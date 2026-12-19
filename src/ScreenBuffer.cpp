@@ -2,11 +2,13 @@
 #include <vterm/error.h>
 #include <vterm/utils/storage.h>
 
+#include "internal/VirtualTerminalImpl.h"
 #include "internal/unicode_width.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -23,10 +25,13 @@ ScreenBuffer & ScreenBuffer::operator=(ScreenBuffer && other) noexcept
     m_scroll_offset = std::exchange(other.m_scroll_offset, 0u);
     m_modes = std::exchange(other.m_modes, TerminalModeFlags::eNone);
     m_mouse_mode = std::exchange(other.m_mouse_mode, MouseTrackingMode::eNone);
+    std::destroy_at(std::addressof(m_cells));
+    std::destroy_at(std::addressof(m_row_wrapped));
+    std::destroy_at(std::addressof(m_title));
     m_resource_p = other.m_resource_p;
-    m_cells = std::move(other.m_cells);
-    m_row_wrapped = std::move(other.m_row_wrapped);
-    m_title = std::move(other.m_title);
+    std::construct_at(std::addressof(m_cells), std::move(other.m_cells));
+    std::construct_at(std::addressof(m_row_wrapped), std::move(other.m_row_wrapped));
+    std::construct_at(std::addressof(m_title), std::move(other.m_title));
     return *this;
 }
 
@@ -47,16 +52,16 @@ std::error_code ScreenBuffer::reserve(ScreenBufferCapacity capacity) noexcept
 std::error_code ScreenBuffer::extractText(GridPosition start, GridPosition end, std::pmr::string & out) const noexcept
 {
     out.clear();
-    if (this->empty()) { return {}; }
+    if (this->isEmpty()) { return {}; }
     if (end < start) { std::swap(start, end); }
 
     const std::uint16_t max_row = static_cast<std::uint16_t>(this->getRows() - 1u);
     const std::uint16_t max_col = static_cast<std::uint16_t>(this->getCols() - 1u);
-    const std::uint16_t first_row = std::min(start.getRow(), max_row);
-    const std::uint16_t last_row = std::min(end.getRow(), max_row);
+    const std::size_t first_row = std::min(start.getRow(), max_row);
+    const std::size_t last_row = std::min(end.getRow(), max_row);
 
     try {
-        for (std::uint16_t row = first_row; row <= last_row; ++row) {
+        for (std::size_t row = first_row; row <= last_row; ++row) {
             std::uint16_t c0 = 0u;
             if (row == first_row) { c0 = std::min(start.getCol(), max_col); }
             std::uint16_t c1 = max_col;
@@ -82,13 +87,18 @@ std::error_code ScreenBuffer::extractText(GridPosition start, GridPosition end, 
     }
 }
 
-template <>
-StorageRequirements storage_requirements_of<ScreenBuffer>(ScreenBufferCapacity capacity) noexcept
+namespace utils::details {
+
+StorageRequirements screen_buffer_storage_requirements(ScreenBufferCapacity capacity) noexcept
 {
     if (capacity.getMaxCols() == 0u or capacity.getMaxRows() == 0u) { return {}; }
     const std::size_t max_cells = static_cast<std::size_t>(capacity.getMaxCols()) * capacity.getMaxRows();
-    return details::container_overhead(3u) + storage_requirements_of<Cell>(max_cells) +
-        storage_requirements_of<std::uint8_t>(capacity.getMaxRows()) + storage_requirements_of<char>(capacity.getMaxTitleBytes() + 32u);
+    return container_overhead(3u) + storage_requirements_of<Cell>(max_cells) +
+        storage_requirements_of<std::uint8_t>(capacity.getMaxRows()) +
+        storage_requirements_of<char>(capacity.getMaxTitleBytes()) +
+        storage_requirements_of<char>(vterm::details::k_title_storage_slack);
 }
+
+} // namespace utils::details
 
 } // namespace lcf::vterm

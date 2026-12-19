@@ -10,7 +10,7 @@
 #include <utility>
 
 LCF_VTERM_EXPORT
-namespace lcf::vterm {
+namespace lcf::vterm::utils {
 
 constexpr Rgb xterm_color_to_rgb(std::uint8_t index) noexcept
 {
@@ -46,4 +46,4 @@ constexpr std::optional<Rgb> to_rgb(Color color) noexcept
 
 constexpr Rgb resolve_rgb(Color color, Rgb fallback) noexcept { return to_rgb(color).value_or(fallback); }
 
-} // namespace lcf::vterm
+} // namespace lcf::vterm::utils

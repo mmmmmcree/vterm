@@ -3,10 +3,17 @@
 #include <vterm/config/macros.h>
 #include <vterm/utils/enum_flags.h>
 
+#include <concepts>
 #include <cstdint>
 
 LCF_VTERM_EXPORT
 namespace lcf::vterm {
+
+enum class ReadStatus : std::uint8_t
+{
+    eUnchanged = 0,
+    eUpdated,
+};
 
 enum class ColorKind : std::uint8_t
 {
@@ -29,18 +36,12 @@ enum class TextStyleFlags : std::uint8_t
     eStrikethrough = 0x1u << 6,
 };
 
-template <>
-inline constexpr bool is_enum_flags_v<TextStyleFlags> = true;
-
-enum class CellFlags : std::uint8_t
+enum class CellWidthKind : std::uint8_t
 {
-    eNone = 0x0u,
-    eWideLead = 0x1u << 0,
-    eWideTrail = 0x1u << 1,
+    eNormal = 0,
+    eWideLead,
+    eWideTrail,
 };
-
-template <>
-inline constexpr bool is_enum_flags_v<CellFlags> = true;
 
 enum class CursorShape : std::uint8_t
 {
@@ -79,9 +80,6 @@ enum class TerminalModeFlags : std::uint16_t
     eSynchronizedOutput = 0x1u << 8,
 };
 
-template <>
-inline constexpr bool is_enum_flags_v<TerminalModeFlags> = true;
-
 enum class KeyCode : std::uint8_t
 {
     eCharacter = 0,
@@ -113,16 +111,13 @@ enum class KeyCode : std::uint8_t
     eF12,
 };
 
-enum class KeyModFlags : std::uint8_t
+enum class KeyModifierFlags : std::uint8_t
 {
     eNone = 0x0u,
     eShift = 0x1u << 0,
     eAlt = 0x1u << 1,
     eControl = 0x1u << 2,
 };
-
-template <>
-inline constexpr bool is_enum_flags_v<KeyModFlags> = true;
 
 enum class MouseButton : std::uint8_t
 {
@@ -141,5 +136,30 @@ enum class MouseEventKind : std::uint8_t
     eMove,
     eWheel,
 };
+
+template <typename Enum>
+concept vterm_enum_flags_c =
+    std::same_as<Enum, TextStyleFlags> or std::same_as<Enum, TerminalModeFlags> or std::same_as<Enum, KeyModifierFlags>;
+
+} // namespace lcf::vterm
+
+LCF_VTERM_EXPORT
+namespace lcf::vterm::utils {
+
+template <vterm_enum_flags_c Enum>
+inline constexpr bool is_enum_flags_v<Enum> = true;
+
+} // namespace lcf::vterm::utils
+
+LCF_VTERM_EXPORT
+namespace lcf::vterm {
+
+template <vterm_enum_flags_c Enum> constexpr Enum operator|(Enum lhs, Enum rhs) noexcept { return utils::bit_or(lhs, rhs); }
+template <vterm_enum_flags_c Enum> constexpr Enum operator&(Enum lhs, Enum rhs) noexcept { return utils::bit_and(lhs, rhs); }
+template <vterm_enum_flags_c Enum> constexpr Enum operator^(Enum lhs, Enum rhs) noexcept { return utils::bit_xor(lhs, rhs); }
+template <vterm_enum_flags_c Enum> constexpr Enum operator~(Enum value) noexcept { return utils::bit_not(value); }
+template <vterm_enum_flags_c Enum> constexpr Enum & operator|=(Enum & lhs, Enum rhs) noexcept { return lhs = utils::bit_or(lhs, rhs); }
+template <vterm_enum_flags_c Enum> constexpr Enum & operator&=(Enum & lhs, Enum rhs) noexcept { return lhs = utils::bit_and(lhs, rhs); }
+template <vterm_enum_flags_c Enum> constexpr Enum & operator^=(Enum & lhs, Enum rhs) noexcept { return lhs = utils::bit_xor(lhs, rhs); }
 
 } // namespace lcf::vterm

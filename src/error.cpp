@@ -9,11 +9,10 @@ namespace lcf::vterm {
 
 namespace {
 
-constexpr std::array<std::string_view, 4> k_error_messages {{
+constexpr std::array<std::string_view, 3> k_error_messages {{
     "success",
     "invalid argument",
     "virtual terminal memory allocation failed",
-    "virtual terminal buffer capacity exceeded",
 }};
 
 class VtermErrorCategory final : public std::error_category
@@ -32,7 +31,7 @@ public:
 
 } // namespace
 
-const std::error_category & vterm_category() noexcept
+const std::error_category & error_category() noexcept
 {
     static const VtermErrorCategory k_category {};
     return k_category;

@@ -3,6 +3,7 @@ module;
 #include <vterm/VirtualTerminal.h>
 #include <vterm/error.h>
 #include <vterm/utils/color.h>
+#include <vterm/utils/handle.h>
 #include <vterm/utils/storage.h>
 
 export module lcf.vterm;
@@ -22,8 +23,13 @@ using lcf::vterm::config::k_default_foreground;
 using lcf::vterm::config::k_default_background;
 } // namespace config
 
-using lcf::vterm::is_enum_flags_v;
-using lcf::vterm::enum_flags_c;
+// Error handling
+using lcf::vterm::errc;
+using lcf::vterm::error_category;
+using lcf::vterm::make_error_code;
+
+// Public enum flag ADL operators
+using lcf::vterm::vterm_enum_flags_c;
 using lcf::vterm::operator|;
 using lcf::vterm::operator&;
 using lcf::vterm::operator^;
@@ -31,36 +37,25 @@ using lcf::vterm::operator~;
 using lcf::vterm::operator|=;
 using lcf::vterm::operator&=;
 using lcf::vterm::operator^=;
-using lcf::vterm::has_flags;
-using lcf::vterm::has_any_flags;
 
-using lcf::vterm::wakeable_c;
-using lcf::vterm::AnyWakeableRef;
-using lcf::vterm::unique_handle_traits_c;
-using lcf::vterm::UniqueHandle;
-
-using lcf::vterm::errc;
-using lcf::vterm::vterm_category;
-using lcf::vterm::make_error_code;
-
+// Enumerations
+using lcf::vterm::ReadStatus;
 using lcf::vterm::ColorKind;
 using lcf::vterm::IndexedColor;
 using lcf::vterm::TextStyleFlags;
-using lcf::vterm::CellFlags;
+using lcf::vterm::CellWidthKind;
 using lcf::vterm::CursorShape;
 using lcf::vterm::MouseTrackingMode;
 using lcf::vterm::WakeTargetKind;
 using lcf::vterm::TerminalModeFlags;
 using lcf::vterm::KeyCode;
-using lcf::vterm::KeyModFlags;
+using lcf::vterm::KeyModifierFlags;
 using lcf::vterm::MouseButton;
 using lcf::vterm::MouseEventKind;
 
+// Value structs
 using lcf::vterm::Rgb;
 using lcf::vterm::Color;
-using lcf::vterm::xterm_color_to_rgb;
-using lcf::vterm::to_rgb;
-using lcf::vterm::resolve_rgb;
 using lcf::vterm::TextStyle;
 using lcf::vterm::TerminalSize;
 using lcf::vterm::GridPosition;
@@ -72,9 +67,65 @@ using lcf::vterm::EncodedInput;
 using lcf::vterm::ScreenBufferCapacity;
 using lcf::vterm::TerminalSnapshot;
 using lcf::vterm::StorageRequirements;
-using lcf::vterm::storage_requirements_of;
-using lcf::vterm::operator+;
 
+// Concepts
+using lcf::vterm::wakeable_c;
+
+// Utilities
+namespace utils {
+using lcf::vterm::utils::is_enum_flags_v;
+using lcf::vterm::utils::enum_flags_c;
+using lcf::vterm::utils::bit_or;
+using lcf::vterm::utils::bit_and;
+using lcf::vterm::utils::bit_xor;
+using lcf::vterm::utils::bit_not;
+using lcf::vterm::utils::has_flags;
+using lcf::vterm::utils::has_any_flags;
+
+namespace operators {
+using lcf::vterm::utils::operators::operator|;
+using lcf::vterm::utils::operators::operator&;
+using lcf::vterm::utils::operators::operator^;
+using lcf::vterm::utils::operators::operator~;
+using lcf::vterm::utils::operators::operator|=;
+using lcf::vterm::utils::operators::operator&=;
+using lcf::vterm::utils::operators::operator^=;
+} // namespace operators
+
+using lcf::vterm::utils::storage_requirements_of;
+
+using lcf::vterm::utils::adopt_handle_t;
+using lcf::vterm::utils::retain_handle_t;
+using lcf::vterm::utils::adopt_handle;
+using lcf::vterm::utils::retain_handle;
+using lcf::vterm::utils::handle_c;
+using lcf::vterm::utils::handle_traits;
+using lcf::vterm::utils::handle_traits_c;
+using lcf::vterm::utils::unique_handle_traits;
+using lcf::vterm::utils::unique_handle_traits_c;
+using lcf::vterm::utils::shared_handle_traits;
+using lcf::vterm::utils::shared_handle_traits_c;
+using lcf::vterm::utils::BorrowedHandle;
+using lcf::vterm::utils::UniqueHandle;
+using lcf::vterm::utils::SharedHandle;
+using lcf::vterm::utils::is_borrowed_handle_v;
+using lcf::vterm::utils::is_unique_handle_v;
+using lcf::vterm::utils::is_shared_handle_v;
+using lcf::vterm::utils::handle_wrapper_c;
+using lcf::vterm::utils::owning_handle_wrapper_c;
+using lcf::vterm::utils::operator==;
+using lcf::vterm::utils::operator<=>;
+using lcf::vterm::utils::OutHandleProxy;
+using lcf::vterm::utils::adopt_out_t;
+using lcf::vterm::utils::adopt_out;
+
+using lcf::vterm::utils::AnyWakeableRef;
+using lcf::vterm::utils::xterm_color_to_rgb;
+using lcf::vterm::utils::to_rgb;
+using lcf::vterm::utils::resolve_rgb;
+} // namespace utils
+
+// Options & primary types
 using lcf::vterm::VirtualTerminalOptions;
 using lcf::vterm::ScreenBuffer;
 using lcf::vterm::VirtualTerminal;

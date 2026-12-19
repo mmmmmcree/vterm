@@ -13,7 +13,6 @@ namespace lcf::vterm::details {
 struct Utf8Encoded
 {
     std::string_view view() const noexcept { return {m_bytes.data(), m_length}; }
-    bool isEmpty() const noexcept { return m_length == 0u; }
 
     std::array<char, 4> m_bytes {};
     std::size_t m_length = 0;

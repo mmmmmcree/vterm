@@ -22,9 +22,10 @@ class ScrollbackRing
         bool m_wrapped = false;
     };
 public:
-    static StorageRequirements getStorageRequirements(std::size_t max_lines, std::size_t cell_capacity) noexcept
+    static StorageRequirements storage_requirements(std::size_t max_lines, std::size_t cell_capacity) noexcept
     {
-        return container_overhead(2u) + storage_requirements_of<RowSlot>(max_lines) + storage_requirements_of<Cell>(cell_capacity);
+        return utils::details::container_overhead(2u) + utils::storage_requirements_of<RowSlot>(max_lines) +
+            utils::storage_requirements_of<Cell>(cell_capacity);
     }
 public:
     ScrollbackRing(std::pmr::memory_resource & resource, std::size_t max_lines, std::size_t cell_capacity) :
@@ -36,7 +37,6 @@ public:
     void copyRow(std::size_t logical_index, std::span<Cell> dest, bool & wrapped) const noexcept;
     void clear() noexcept;
     std::size_t size() const noexcept { return m_row_count; }
-    std::size_t capacity() const noexcept { return m_rows.size(); }
 private:
     void evictOldestRow() noexcept;
     std::size_t reserveCells(std::size_t count, std::size_t & reserved_out) noexcept;

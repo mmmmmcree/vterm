@@ -1,4 +1,4 @@
-#include "internal/InputEncoder.h"
+#include "internal/input_encoder.h"
 
 #include "internal/unicode_width.h"
 
@@ -13,12 +13,12 @@ namespace lcf::vterm::details {
 
 namespace {
 
-constexpr unsigned xterm_modifier_param(KeyModFlags mods) noexcept
+constexpr unsigned xterm_modifier_param(KeyModifierFlags mods) noexcept
 {
     unsigned param = 1u;
-    if (has_flags(mods, KeyModFlags::eShift)) { param += 1u; }
-    if (has_flags(mods, KeyModFlags::eAlt)) { param += 2u; }
-    if (has_flags(mods, KeyModFlags::eControl)) { param += 4u; }
+    if (utils::has_flags(mods, KeyModifierFlags::eShift)) { param += 1u; }
+    if (utils::has_flags(mods, KeyModifierFlags::eAlt)) { param += 2u; }
+    if (utils::has_flags(mods, KeyModifierFlags::eControl)) { param += 4u; }
     return param;
 }
 
@@ -43,31 +43,31 @@ EncodedInput format_encoded(std::format_string<Args...> fmt, Args &&... args) no
     return out;
 }
 
-EncodedInput encode_letter_key(char letter, KeyModFlags mods, bool app_mode) noexcept
+EncodedInput encode_letter_key(char letter, KeyModifierFlags mods, bool app_mode) noexcept
 {
-    if (mods == KeyModFlags::eNone) {
+    if (mods == KeyModifierFlags::eNone) {
         if (app_mode) { return format_encoded("\x1BO{}", letter); }
         return format_encoded("\x1B[{}", letter);
     }
     return format_encoded("\x1B[1;{}{}", xterm_modifier_param(mods), letter);
 }
 
-EncodedInput encode_tilde_key(unsigned code, KeyModFlags mods) noexcept
+EncodedInput encode_tilde_key(unsigned code, KeyModifierFlags mods) noexcept
 {
-    if (mods == KeyModFlags::eNone) { return format_encoded("\x1B[{}~", code); }
+    if (mods == KeyModifierFlags::eNone) { return format_encoded("\x1B[{}~", code); }
     return format_encoded("\x1B[{};{}~", code, xterm_modifier_param(mods));
 }
 
-EncodedInput encode_f1_to_f4(char letter, KeyModFlags mods) noexcept
+EncodedInput encode_f1_to_f4(char letter, KeyModifierFlags mods) noexcept
 {
-    if (mods == KeyModFlags::eNone) { return format_encoded("\x1BO{}", letter); }
+    if (mods == KeyModifierFlags::eNone) { return format_encoded("\x1BO{}", letter); }
     return format_encoded("\x1B[1;{}{}", xterm_modifier_param(mods), letter);
 }
 
-EncodedInput encode_ctrl_char(char32_t cp, KeyModFlags mods, std::uint32_t kitty_flags) noexcept
+EncodedInput encode_ctrl_char(char32_t cp, KeyModifierFlags mods, std::uint32_t kitty_flags) noexcept
 {
-    const bool has_shift = has_flags(mods, KeyModFlags::eShift);
-    const bool has_alt = has_flags(mods, KeyModFlags::eAlt);
+    const bool has_shift = utils::has_flags(mods, KeyModifierFlags::eShift);
+    const bool has_alt = utils::has_flags(mods, KeyModifierFlags::eAlt);
     if (kitty_flags != 0u and (has_shift or has_alt) and cp >= 0x20u and cp <= 0x7Eu) {
         char32_t lower = cp;
         if (lower >= U'A' and lower <= U'Z') { lower += 32u; }
@@ -92,36 +92,36 @@ EncodedInput encode_ctrl_char(char32_t cp, KeyModFlags mods, std::uint32_t kitty
     return out;
 }
 
-EncodedInput encode_character_key(char32_t cp, KeyModFlags mods, std::uint32_t kitty_flags) noexcept
+EncodedInput encode_character_key(char32_t cp, KeyModifierFlags mods, std::uint32_t kitty_flags) noexcept
 {
     if (cp == 0u) { return {}; }
-    if (has_flags(mods, KeyModFlags::eControl)) { return encode_ctrl_char(cp, mods, kitty_flags); }
+    if (utils::has_flags(mods, KeyModifierFlags::eControl)) { return encode_ctrl_char(cp, mods, kitty_flags); }
     EncodedInput out {};
-    if (has_flags(mods, KeyModFlags::eAlt)) { out.m_bytes[out.m_length++] = '\x1B'; }
+    if (utils::has_flags(mods, KeyModifierFlags::eAlt)) { out.m_bytes[out.m_length++] = '\x1B'; }
     const Utf8Encoded encoded = encode_utf8(cp);
     std::copy_n(encoded.m_bytes.data(), encoded.m_length, out.m_bytes.data() + out.m_length);
     out.m_length += encoded.m_length;
     return out;
 }
 
-EncodedInput encode_enter_key(KeyModFlags mods) noexcept
+EncodedInput encode_enter_key(KeyModifierFlags mods) noexcept
 {
-    if (mods == KeyModFlags::eNone) { return make_literal("\r"); }
-    if (mods == KeyModFlags::eAlt) { return make_literal("\x1B\r"); }
+    if (mods == KeyModifierFlags::eNone) { return make_literal("\r"); }
+    if (mods == KeyModifierFlags::eAlt) { return make_literal("\x1B\r"); }
     return format_encoded("\x1B[13;{}u", xterm_modifier_param(mods));
 }
 
-EncodedInput encode_tab_key(KeyModFlags mods) noexcept
+EncodedInput encode_tab_key(KeyModifierFlags mods) noexcept
 {
-    if (mods == KeyModFlags::eNone) { return make_literal("\t"); }
-    if (mods == KeyModFlags::eShift) { return make_literal("\x1B[Z"); }
+    if (mods == KeyModifierFlags::eNone) { return make_literal("\t"); }
+    if (mods == KeyModifierFlags::eShift) { return make_literal("\x1B[Z"); }
     return format_encoded("\x1B[9;{}u", xterm_modifier_param(mods));
 }
 
-EncodedInput encode_backspace_key(KeyModFlags mods) noexcept
+EncodedInput encode_backspace_key(KeyModifierFlags mods) noexcept
 {
-    if (has_flags(mods, KeyModFlags::eControl)) { return make_literal("\x08"); }
-    if (has_flags(mods, KeyModFlags::eAlt)) { return make_literal("\x1B\x7F"); }
+    if (utils::has_flags(mods, KeyModifierFlags::eControl)) { return make_literal("\x08"); }
+    if (utils::has_flags(mods, KeyModifierFlags::eAlt)) { return make_literal("\x1B\x7F"); }
     return make_literal("\x7F");
 }
 
@@ -151,8 +151,8 @@ bool mouse_event_allowed(MouseEvent event, MouseTrackingMode mode) noexcept
 
 EncodedInput encode_key_input(KeyEvent event, TerminalModeFlags modes, std::uint32_t kitty_keyboard_flags) noexcept
 {
-    const KeyModFlags mods = event.getMods();
-    const bool app_cursor = has_flags(modes, TerminalModeFlags::eApplicationCursorKeys);
+    const KeyModifierFlags mods = event.getMods();
+    const bool app_cursor = utils::has_flags(modes, TerminalModeFlags::eApplicationCursorKeys);
 
     switch (event.getKey()) {
         case KeyCode::eCharacter: { return encode_character_key(event.getCodepoint(), mods, kitty_keyboard_flags); }
@@ -188,7 +188,7 @@ EncodedInput encode_key_input(KeyEvent event, TerminalModeFlags modes, std::uint
 
 std::error_code encode_paste_input(std::string_view utf8_text, TerminalModeFlags modes, std::pmr::string & out) noexcept
 {
-    const bool bracketed = has_flags(modes, TerminalModeFlags::eBracketedPaste);
+    const bool bracketed = utils::has_flags(modes, TerminalModeFlags::eBracketedPaste);
     try {
         out.clear();
         std::size_t reserve_bytes = utf8_text.size();
@@ -220,14 +220,14 @@ EncodedInput encode_mouse_input(MouseEvent event, TerminalModeFlags modes, Mouse
 
     unsigned cb = mouse_button_code(event.getButton());
     if (event.getKind() == MouseEventKind::eMove) { cb += 32u; }
-    if (has_flags(event.getMods(), KeyModFlags::eShift)) { cb += 4u; }
-    if (has_flags(event.getMods(), KeyModFlags::eAlt)) { cb += 8u; }
-    if (has_flags(event.getMods(), KeyModFlags::eControl)) { cb += 16u; }
+    if (utils::has_flags(event.getMods(), KeyModifierFlags::eShift)) { cb += 4u; }
+    if (utils::has_flags(event.getMods(), KeyModifierFlags::eAlt)) { cb += 8u; }
+    if (utils::has_flags(event.getMods(), KeyModifierFlags::eControl)) { cb += 16u; }
 
-    const unsigned col = static_cast<unsigned>(event.getCol()) + 1u;
-    const unsigned row = static_cast<unsigned>(event.getRow()) + 1u;
+    const unsigned col = static_cast<unsigned>(event.getPosition().getCol()) + 1u;
+    const unsigned row = static_cast<unsigned>(event.getPosition().getRow()) + 1u;
 
-    if (has_flags(modes, TerminalModeFlags::eSgrMouse)) {
+    if (utils::has_flags(modes, TerminalModeFlags::eSgrMouse)) {
         char suffix = 'M';
         if (event.getKind() == MouseEventKind::eRelease) { suffix = 'm'; }
         return format_encoded("\x1B[<{};{};{}{}", cb, col, row, suffix);
@@ -243,7 +243,7 @@ EncodedInput encode_mouse_input(MouseEvent event, TerminalModeFlags modes, Mouse
 
 EncodedInput encode_focus_input(bool focused, TerminalModeFlags modes) noexcept
 {
-    if (not has_flags(modes, TerminalModeFlags::eFocusReporting)) { return {}; }
+    if (not utils::has_flags(modes, TerminalModeFlags::eFocusReporting)) { return {}; }
     if (focused) { return make_literal("\x1B[I"); }
     return make_literal("\x1B[O");
 }

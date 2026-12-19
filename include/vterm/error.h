@@ -15,12 +15,11 @@ enum class errc : int
     ok = 0,
     invalid_argument,
     allocation_failed,
-    capacity_exceeded,
 };
 
-LCF_VTERM_API const std::error_category & vterm_category() noexcept;
+LCF_VTERM_API const std::error_category & error_category() noexcept;
 
-inline std::error_code make_error_code(errc code) noexcept { return {std::to_underlying(code), vterm_category()}; }
+inline std::error_code make_error_code(errc code) noexcept { return {std::to_underlying(code), error_category()}; }
 
 } // namespace lcf::vterm
 

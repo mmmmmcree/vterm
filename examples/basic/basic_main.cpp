@@ -1,11 +1,12 @@
 #include <vterm/VirtualTerminal.h>
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <format>
 #include <iostream>
+#include <memory_resource>
 #include <string>
-#include <string_view>
 
 namespace vt = lcf::vterm;
 
@@ -40,9 +41,6 @@ int main()
     }
     vt::VirtualTerminal term = std::move(*expected);
 
-    std::string replies;
-    term.setReplyCallback([&replies](std::string_view reply) { replies.append(reply); });
-
     // Demonstrate synchronized frame output, TrueColor SGR, cursor positioning, wide CJK, and DSR query.
     term.feed("\x1B[?2026h");
     term.feed("\x1B]2;lcf::vterm demo\x07");
@@ -51,18 +49,24 @@ int main()
     term.feed("\x1B[3;5H\x1B[6n");
     term.feed("\x1B[?2026l");
 
+    std::array<char, 256> reply_buf {};
+    const std::size_t reply_bytes = term.readReplies(reply_buf);
+
     vt::ScreenBuffer screen;
     (void)screen.reserve(term.getScreenBufferCapacity());
     (void)term.readScreen(screen);
 
     const vt::TerminalSnapshot snap = term.getSnapshot();
+    const vt::GridPosition cursor_pos = snap.getCursor().getPosition();
     std::cout << std::format(
         "Title: \"{}\" | Size: {}x{} | Cursor: ({},{}) | Screen wakes: {} | Reply wakes: {}\n",
-        screen.getTitle(), snap.getSize().getCols(), snap.getSize().getRows(), snap.getCursor().getRow(), snap.getCursor().getCol(),
+        screen.getTitle(), snap.getSize().getCols(), snap.getSize().getRows(), cursor_pos.getRow(), cursor_pos.getCol(),
         screen_wakes.m_count.load(std::memory_order_relaxed), reply_wakes.m_count.load(std::memory_order_relaxed));
     std::pmr::string extracted;
     (void)screen.extractText({0u, 0u}, {2u, 59u}, extracted);
     std::cout << extracted << '\n';
-    std::cout << std::format("Encoded Shift+Enter bytes: {} | Captured reply bytes: {}\n", term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModFlags::eShift}).size(), replies.size());
+    std::cout << std::format(
+        "Encoded Shift+Enter bytes: {} | Pulled reply bytes: {}\n",
+        term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModifierFlags::eShift}).size(), reply_bytes);
     return 0;
 }

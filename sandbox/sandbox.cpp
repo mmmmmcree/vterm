@@ -1,6 +1,7 @@
 #include <vterm/VirtualTerminal.h>
 
 #include <iostream>
+#include <memory_resource>
 #include <string>
 
 namespace vt = lcf::vterm;
@@ -20,7 +21,7 @@ int main()
 
     vt::ScreenBuffer screen;
     (void)screen.reserve(term.getScreenBufferCapacity());
-    if (const auto updated = term.readScreen(screen); updated and *updated) {
+    if (const auto status = term.readScreen(screen); status and *status == vt::ReadStatus::eUpdated) {
         std::pmr::string text;
         (void)screen.extractText({0u, 0u}, {2u, 39u}, text);
         std::cout << "Title: " << screen.getTitle() << '\n';

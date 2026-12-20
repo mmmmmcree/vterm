@@ -36,9 +36,9 @@ class Color
 public:
     using value_t = std::variant<std::monostate, IndexedColor, Rgb>;
 
-    static_assert(std::same_as<std::variant_alternative_t<std::to_underlying(ColorKind::eDefault), value_t>, std::monostate>);
-    static_assert(std::same_as<std::variant_alternative_t<std::to_underlying(ColorKind::eIndexed), value_t>, IndexedColor>);
-    static_assert(std::same_as<std::variant_alternative_t<std::to_underlying(ColorKind::eRgb), value_t>, Rgb>);
+    static_assert(std::same_as<std::variant_alternative_t<std::to_underlying(EColorKind::Default), value_t>, std::monostate>);
+    static_assert(std::same_as<std::variant_alternative_t<std::to_underlying(EColorKind::Indexed), value_t>, IndexedColor>);
+    static_assert(std::same_as<std::variant_alternative_t<std::to_underlying(EColorKind::Rgb), value_t>, Rgb>);
 public:
     constexpr ~Color() noexcept = default;
     constexpr Color() noexcept = default;
@@ -49,42 +49,42 @@ public:
     explicit constexpr Color(value_t value) noexcept
     {
         if (const auto * index_p = std::get_if<IndexedColor>(&value)) {
-            m_kind = ColorKind::eIndexed;
+            m_kind = EColorKind::Indexed;
             m_r = std::to_underlying(*index_p);
         } else if (const auto * rgb_p = std::get_if<Rgb>(&value)) {
-            m_kind = ColorKind::eRgb;
+            m_kind = EColorKind::Rgb;
             m_r = rgb_p->m_r;
             m_g = rgb_p->m_g;
             m_b = rgb_p->m_b;
         }
     }
-    constexpr Color(IndexedColor index) noexcept : m_kind(ColorKind::eIndexed), m_r(std::to_underlying(index)) {}
-    constexpr Color(Rgb rgb) noexcept : m_kind(ColorKind::eRgb), m_r(rgb.m_r), m_g(rgb.m_g), m_b(rgb.m_b) {}
-    constexpr Color(std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept : m_kind(ColorKind::eRgb), m_r(r), m_g(g), m_b(b) {}
+    constexpr Color(IndexedColor index) noexcept : m_kind(EColorKind::Indexed), m_r(std::to_underlying(index)) {}
+    constexpr Color(Rgb rgb) noexcept : m_kind(EColorKind::Rgb), m_r(rgb.m_r), m_g(rgb.m_g), m_b(rgb.m_b) {}
+    constexpr Color(std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept : m_kind(EColorKind::Rgb), m_r(r), m_g(g), m_b(b) {}
 public:
-    constexpr ColorKind getKind() const noexcept { return m_kind; }
+    constexpr EColorKind getKind() const noexcept { return m_kind; }
     constexpr value_t getValue() const noexcept
     {
-        if (m_kind == ColorKind::eIndexed) { return IndexedColor {m_r}; }
-        if (m_kind == ColorKind::eRgb) { return Rgb {m_r, m_g, m_b}; }
+        if (m_kind == EColorKind::Indexed) { return IndexedColor {m_r}; }
+        if (m_kind == EColorKind::Rgb) { return Rgb {m_r, m_g, m_b}; }
         return std::monostate {};
     }
-    constexpr bool isDefault() const noexcept { return m_kind == ColorKind::eDefault; }
-    constexpr bool isIndexed() const noexcept { return m_kind == ColorKind::eIndexed; }
-    constexpr bool isRgb() const noexcept { return m_kind == ColorKind::eRgb; }
+    constexpr bool isDefault() const noexcept { return m_kind == EColorKind::Default; }
+    constexpr bool isIndexed() const noexcept { return m_kind == EColorKind::Indexed; }
+    constexpr bool isRgb() const noexcept { return m_kind == EColorKind::Rgb; }
     constexpr std::optional<IndexedColor> getIndex() const noexcept
     {
-        if (m_kind == ColorKind::eIndexed) { return IndexedColor {m_r}; }
+        if (m_kind == EColorKind::Indexed) { return IndexedColor {m_r}; }
         return std::nullopt;
     }
     constexpr std::optional<Rgb> getRgb() const noexcept
     {
-        if (m_kind == ColorKind::eRgb) { return Rgb {m_r, m_g, m_b}; }
+        if (m_kind == EColorKind::Rgb) { return Rgb {m_r, m_g, m_b}; }
         return std::nullopt;
     }
     constexpr bool operator==(const Color &) const noexcept = default;
 private:
-    ColorKind m_kind = ColorKind::eDefault;
+    EColorKind m_kind = EColorKind::Default;
     std::uint8_t m_r = 0;
     std::uint8_t m_g = 0;
     std::uint8_t m_b = 0;
@@ -94,19 +94,19 @@ struct TextStyle
 {
     constexpr Color getForeground() const noexcept { return m_foreground; }
     constexpr Color getBackground() const noexcept { return m_background; }
-    constexpr TextStyleFlags getFlags() const noexcept { return m_flags; }
-    constexpr bool isBold() const noexcept { return utils::has_flags(m_flags, TextStyleFlags::eBold); }
-    constexpr bool isDim() const noexcept { return utils::has_flags(m_flags, TextStyleFlags::eDim); }
-    constexpr bool isItalic() const noexcept { return utils::has_flags(m_flags, TextStyleFlags::eItalic); }
-    constexpr bool isUnderlined() const noexcept { return utils::has_flags(m_flags, TextStyleFlags::eUnderline); }
-    constexpr bool isInverse() const noexcept { return utils::has_flags(m_flags, TextStyleFlags::eInverse); }
-    constexpr bool isHidden() const noexcept { return utils::has_flags(m_flags, TextStyleFlags::eHidden); }
-    constexpr bool isStrikethrough() const noexcept { return utils::has_flags(m_flags, TextStyleFlags::eStrikethrough); }
+    constexpr ETextStyleFlags getFlags() const noexcept { return m_flags; }
+    constexpr bool isBold() const noexcept { return utils::has_flags(m_flags, ETextStyleFlags::Bold); }
+    constexpr bool isDim() const noexcept { return utils::has_flags(m_flags, ETextStyleFlags::Dim); }
+    constexpr bool isItalic() const noexcept { return utils::has_flags(m_flags, ETextStyleFlags::Italic); }
+    constexpr bool isUnderlined() const noexcept { return utils::has_flags(m_flags, ETextStyleFlags::Underline); }
+    constexpr bool isInverse() const noexcept { return utils::has_flags(m_flags, ETextStyleFlags::Inverse); }
+    constexpr bool isHidden() const noexcept { return utils::has_flags(m_flags, ETextStyleFlags::Hidden); }
+    constexpr bool isStrikethrough() const noexcept { return utils::has_flags(m_flags, ETextStyleFlags::Strikethrough); }
     constexpr bool operator==(const TextStyle &) const noexcept = default;
 
     Color m_foreground {};
     Color m_background {};
-    TextStyleFlags m_flags = TextStyleFlags::eNone;
+    ETextStyleFlags m_flags = ETextStyleFlags::None;
 };
 
 struct TerminalSize
@@ -140,15 +140,15 @@ struct Cell
     static constexpr std::uint32_t k_style_flags_mask = 0x7Fu;
 
     static_assert(0x10FFFFu <= k_codepoint_mask);
-    static_assert(std::to_underlying(CellWidthKind::eWideTrail) <= k_width_mask);
+    static_assert(std::to_underlying(ECellWidthKind::WideTrail) <= k_width_mask);
     static_assert(
         std::to_underlying(
-            TextStyleFlags::eBold | TextStyleFlags::eDim | TextStyleFlags::eItalic |
-            TextStyleFlags::eUnderline | TextStyleFlags::eInverse | TextStyleFlags::eHidden |
-            TextStyleFlags::eStrikethrough) <= k_style_flags_mask);
+            ETextStyleFlags::Bold | ETextStyleFlags::Dim | ETextStyleFlags::Italic |
+            ETextStyleFlags::Underline | ETextStyleFlags::Inverse | ETextStyleFlags::Hidden |
+            ETextStyleFlags::Strikethrough) <= k_style_flags_mask);
 
     static constexpr std::uint32_t pack_codepoint_and_attrs(
-        char32_t codepoint, CellWidthKind width_kind, TextStyleFlags flags) noexcept
+        char32_t codepoint, ECellWidthKind width_kind, ETextStyleFlags flags) noexcept
     {
         return (static_cast<std::uint32_t>(codepoint) & k_codepoint_mask)
             | ((static_cast<std::uint32_t>(std::to_underlying(width_kind)) & k_width_mask) << k_width_shift)
@@ -156,7 +156,7 @@ struct Cell
     }
 
     constexpr Cell() noexcept = default;
-    constexpr Cell(char32_t codepoint, TextStyle style = {}, CellWidthKind width_kind = CellWidthKind::eNormal) noexcept :
+    constexpr Cell(char32_t codepoint, TextStyle style = {}, ECellWidthKind width_kind = ECellWidthKind::Normal) noexcept :
         m_codepoint_and_attrs(pack_codepoint_and_attrs(codepoint, width_kind, style.m_flags)),
         m_foreground(style.m_foreground),
         m_background(style.m_background) {}
@@ -167,23 +167,23 @@ struct Cell
         return TextStyle {
             .m_foreground = m_foreground,
             .m_background = m_background,
-            .m_flags = static_cast<TextStyleFlags>((m_codepoint_and_attrs >> k_style_flags_shift) & k_style_flags_mask),
+            .m_flags = static_cast<ETextStyleFlags>((m_codepoint_and_attrs >> k_style_flags_shift) & k_style_flags_mask),
         };
     }
-    constexpr CellWidthKind getWidthKind() const noexcept
+    constexpr ECellWidthKind getWidthKind() const noexcept
     {
-        return static_cast<CellWidthKind>((m_codepoint_and_attrs >> k_width_shift) & k_width_mask);
+        return static_cast<ECellWidthKind>((m_codepoint_and_attrs >> k_width_shift) & k_width_mask);
     }
-    constexpr bool isWideLead() const noexcept { return this->getWidthKind() == CellWidthKind::eWideLead; }
-    constexpr bool isWideTrail() const noexcept { return this->getWidthKind() == CellWidthKind::eWideTrail; }
+    constexpr bool isWideLead() const noexcept { return this->getWidthKind() == ECellWidthKind::WideLead; }
+    constexpr bool isWideTrail() const noexcept { return this->getWidthKind() == ECellWidthKind::WideTrail; }
     constexpr bool isBlank() const noexcept
     {
-        return m_codepoint_and_attrs == pack_codepoint_and_attrs(U' ', CellWidthKind::eNormal, TextStyleFlags::eNone)
+        return m_codepoint_and_attrs == pack_codepoint_and_attrs(U' ', ECellWidthKind::Normal, ETextStyleFlags::None)
             and m_foreground == Color {} and m_background == Color {};
     }
     constexpr bool operator==(const Cell &) const noexcept = default;
 
-    std::uint32_t m_codepoint_and_attrs = pack_codepoint_and_attrs(U' ', CellWidthKind::eNormal, TextStyleFlags::eNone);
+    std::uint32_t m_codepoint_and_attrs = pack_codepoint_and_attrs(U' ', ECellWidthKind::Normal, ETextStyleFlags::None);
     Color m_foreground {};
     Color m_background {};
 };
@@ -194,41 +194,41 @@ static_assert(std::has_unique_object_representations_v<Cell>);
 struct CursorState
 {
     constexpr GridPosition getPosition() const noexcept { return m_position; }
-    constexpr CursorShape getShape() const noexcept { return m_shape; }
+    constexpr ECursorShape getShape() const noexcept { return m_shape; }
     constexpr bool isVisible() const noexcept { return m_visible; }
     constexpr bool isBlinking() const noexcept { return m_blinking; }
     constexpr bool operator==(const CursorState &) const noexcept = default;
 
     GridPosition m_position {};
-    CursorShape m_shape = CursorShape::eBlock;
+    ECursorShape m_shape = ECursorShape::Block;
     bool m_visible = true;
     bool m_blinking = true;
 };
 
 struct KeyEvent
 {
-    constexpr KeyCode getKey() const noexcept { return m_key; }
+    constexpr EKeyCode getKey() const noexcept { return m_key; }
     constexpr char32_t getCodepoint() const noexcept { return m_codepoint; }
-    constexpr KeyModifierFlags getMods() const noexcept { return m_mods; }
+    constexpr EKeyModifierFlags getMods() const noexcept { return m_mods; }
     constexpr bool operator==(const KeyEvent &) const noexcept = default;
 
-    KeyCode m_key = KeyCode::eCharacter;
+    EKeyCode m_key = EKeyCode::Character;
     char32_t m_codepoint = 0;
-    KeyModifierFlags m_mods = KeyModifierFlags::eNone;
+    EKeyModifierFlags m_mods = EKeyModifierFlags::None;
 };
 
 struct MouseEvent
 {
-    constexpr MouseEventKind getKind() const noexcept { return m_kind; }
-    constexpr MouseButton getButton() const noexcept { return m_button; }
+    constexpr EMouseEventKind getKind() const noexcept { return m_kind; }
+    constexpr EMouseButton getButton() const noexcept { return m_button; }
     constexpr GridPosition getPosition() const noexcept { return m_position; }
-    constexpr KeyModifierFlags getMods() const noexcept { return m_mods; }
+    constexpr EKeyModifierFlags getMods() const noexcept { return m_mods; }
     constexpr bool operator==(const MouseEvent &) const noexcept = default;
 
-    MouseEventKind m_kind = MouseEventKind::ePress;
-    MouseButton m_button = MouseButton::eLeft;
+    EMouseEventKind m_kind = EMouseEventKind::Press;
+    EMouseButton m_button = EMouseButton::Left;
     GridPosition m_position {};
-    KeyModifierFlags m_mods = KeyModifierFlags::eNone;
+    EKeyModifierFlags m_mods = EKeyModifierFlags::None;
 };
 
 struct EncodedInput
@@ -269,8 +269,8 @@ struct TerminalSnapshot
     constexpr std::size_t getScrollbackCount() const noexcept { return m_scrollback_count; }
     constexpr std::size_t getPendingReplyBytes() const noexcept { return m_pending_reply_bytes; }
     constexpr std::uint64_t getBellCount() const noexcept { return m_bell_count; }
-    constexpr TerminalModeFlags getModes() const noexcept { return m_modes; }
-    constexpr MouseTrackingMode getMouseMode() const noexcept { return m_mouse_mode; }
+    constexpr ETerminalModeFlags getModes() const noexcept { return m_modes; }
+    constexpr EMouseTrackingMode getMouseMode() const noexcept { return m_mouse_mode; }
     constexpr std::uint32_t getKittyKeyboardFlags() const noexcept { return m_kitty_keyboard_flags; }
     constexpr bool operator==(const TerminalSnapshot &) const noexcept = default;
 
@@ -280,8 +280,8 @@ struct TerminalSnapshot
     std::size_t m_scrollback_count = 0;
     std::size_t m_pending_reply_bytes = 0;
     std::uint64_t m_bell_count = 0;
-    TerminalModeFlags m_modes = TerminalModeFlags::eNone;
-    MouseTrackingMode m_mouse_mode = MouseTrackingMode::eNone;
+    ETerminalModeFlags m_modes = ETerminalModeFlags::None;
+    EMouseTrackingMode m_mouse_mode = EMouseTrackingMode::None;
     std::uint32_t m_kitty_keyboard_flags = 0;
 };
 

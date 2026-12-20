@@ -54,7 +54,7 @@ public:
     void reset() noexcept;
     void clearScrollback() noexcept;
     void flushSynchronizedOutput() noexcept;
-    void setWakeTarget(WakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept;
+    void setWakeTarget(EWakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept;
     std::size_t readReplies(std::span<char> dest) noexcept;
     EncodedInput encodeKey(KeyEvent event) const noexcept;
     std::error_code encodePaste(std::string_view utf8_text, std::pmr::string & out) const noexcept;
@@ -63,7 +63,7 @@ public:
     TerminalSnapshot getSnapshot() const noexcept;
     std::string copyWorkingDirectory() const;
     ScreenBufferCapacity getScreenBufferCapacity() const noexcept;
-    std::expected<ReadStatus, std::error_code> readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept;
+    std::expected<EReadStatus, std::error_code> readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept;
 public:
     void onPrint(char32_t codepoint) noexcept override;
     void onExecute(unsigned char control_byte) noexcept override;
@@ -78,11 +78,11 @@ private:
         bool m_bell = false;
     };
 
-    template <WakeTargetKind wake_target_kind>
+    template <EWakeTargetKind wake_target_kind>
     void notifyWakeTarget() const noexcept;
     FeedWakeFlags feedUnlocked(std::string_view utf8_vt_bytes) noexcept;
     void resetStateUnlocked(bool reset_parser) noexcept;
-    bool setModeFlagUnlocked(TerminalModeFlags flag, bool enabled) noexcept;
+    bool setModeFlagUnlocked(ETerminalModeFlags flag, bool enabled) noexcept;
     void syncGridModesUnlocked() noexcept;
     void handlePrivateCsi(const CsiSequence & seq) noexcept;
     void handleDecPrivateMode(std::uint16_t mode, bool enabled) noexcept;
@@ -106,8 +106,8 @@ private:
     Rgb m_default_foreground {};
     Rgb m_default_background {};
     char32_t m_last_printed = U' ';
-    TerminalModeFlags m_modes = TerminalModeFlags::eAutoWrap | TerminalModeFlags::eCursorVisible;
-    MouseTrackingMode m_mouse_mode = MouseTrackingMode::eNone;
+    ETerminalModeFlags m_modes = ETerminalModeFlags::AutoWrap | ETerminalModeFlags::CursorVisible;
+    EMouseTrackingMode m_mouse_mode = EMouseTrackingMode::None;
     bool m_sync_dirty = false;
     std::size_t m_sync_bytes = 0;
     std::array<std::uint32_t, k_kitty_stack_depth> m_kitty_stack {};

@@ -76,7 +76,7 @@ public:
     void setAutoWrap(bool enabled) noexcept { m_auto_wrap = enabled; if (not enabled) { m_pending_wrap = false; } }
     void setOriginMode(bool enabled) noexcept;
     void setCursorVisible(bool visible) noexcept { m_cursor_visible = visible; }
-    void setCursorStyle(CursorShape shape, bool blinking) noexcept { m_cursor_shape = shape; m_cursor_blinking = blinking; }
+    void setCursorStyle(ECursorShape shape, bool blinking) noexcept { m_cursor_shape = shape; m_cursor_blinking = blinking; }
     void setDecGraphics(bool enabled) noexcept { m_dec_graphics = enabled; }
 public:
     TerminalSize getSize() const noexcept { return m_size; }
@@ -134,7 +134,7 @@ private:
     std::uint16_t m_scroll_top = 0;
     std::uint16_t m_scroll_bottom = 0;
     std::size_t m_active_screen = k_primary_screen;
-    CursorShape m_cursor_shape = CursorShape::eBlock;
+    ECursorShape m_cursor_shape = ECursorShape::Block;
     bool m_cursor_visible = true;
     bool m_cursor_blinking = true;
     bool m_auto_wrap = true;

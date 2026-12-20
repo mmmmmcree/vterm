@@ -72,7 +72,7 @@ void VirtualTerminal::flushSynchronizedOutput() noexcept
     m_impl_uh->flushSynchronizedOutput();
 }
 
-void VirtualTerminal::setWakeTarget(WakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept
+void VirtualTerminal::setWakeTarget(EWakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept
 {
     if (not m_impl_uh) { return; }
     m_impl_uh->setWakeTarget(wake_target_kind, wake_target);
@@ -129,7 +129,7 @@ ScreenBufferCapacity VirtualTerminal::getScreenBufferCapacity() const noexcept
     return m_impl_uh->getScreenBufferCapacity();
 }
 
-std::expected<ReadStatus, std::error_code> VirtualTerminal::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept
+std::expected<EReadStatus, std::error_code> VirtualTerminal::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept
 {
     if (not m_impl_uh) { return std::unexpected(make_error_code(errc::invalid_argument)); }
     return m_impl_uh->readScreen(target, scroll_offset);

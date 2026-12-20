@@ -18,7 +18,7 @@ bool is_csi_prefix(unsigned char byte) noexcept { return byte >= 0x3Cu and byte 
 
 void VtParser::reset() noexcept
 {
-    m_state = State::eGround;
+    m_state = EState::Ground;
     m_utf8_decoder.reset();
     this->resetCsi();
     m_esc_intermediate = '\0';
@@ -31,37 +31,37 @@ void VtParser::feed(std::string_view bytes, VtSink & sink) noexcept
         const auto byte = static_cast<unsigned char>(ch);
         if (byte == 0x18u or byte == 0x1Au) {
             m_utf8_decoder.reset();
-            m_state = State::eGround;
+            m_state = EState::Ground;
             continue;
         }
-        if (byte == 0x1Bu and m_state != State::eOscString and m_state != State::eDcsIgnore) {
+        if (byte == 0x1Bu and m_state != EState::OscString and m_state != EState::DcsIgnore) {
             m_utf8_decoder.reset();
             m_esc_intermediate = '\0';
-            m_state = State::eEscape;
+            m_state = EState::Escape;
             continue;
         }
 
         switch (m_state) {
-            case State::eGround: { this->handleGround(byte, sink); } break;
-            case State::eEscape: { this->handleEscape(byte, sink); } break;
-            case State::eEscapeIntermediate: { this->handleEscapeIntermediate(byte, sink); } break;
-            case State::eCsiEntry: { this->handleCsiEntry(byte, sink); } break;
-            case State::eCsiParam: { this->handleCsiParam(byte, sink); } break;
-            case State::eCsiIgnore: { this->handleCsiIgnore(byte); } break;
-            case State::eOscString: { this->handleOsc(byte, sink); } break;
-            case State::eOscEscape: {
+            case EState::Ground: { this->handleGround(byte, sink); } break;
+            case EState::Escape: { this->handleEscape(byte, sink); } break;
+            case EState::EscapeIntermediate: { this->handleEscapeIntermediate(byte, sink); } break;
+            case EState::CsiEntry: { this->handleCsiEntry(byte, sink); } break;
+            case EState::CsiParam: { this->handleCsiParam(byte, sink); } break;
+            case EState::CsiIgnore: { this->handleCsiIgnore(byte); } break;
+            case EState::OscString: { this->handleOsc(byte, sink); } break;
+            case EState::OscEscape: {
                 if (byte == '\\') {
                     sink.onOsc(std::string_view {m_osc_buffer.data(), m_osc_length});
                     m_osc_length = 0u;
-                    m_state = State::eGround;
+                    m_state = EState::Ground;
                 } else {
-                    m_state = State::eOscString;
+                    m_state = EState::OscString;
                 }
             } break;
-            case State::eDcsIgnore: { this->handleDcsIgnore(byte); } break;
-            case State::eDcsEscape: {
-                if (byte == '\\') { m_state = State::eGround; }
-                else { m_state = State::eDcsIgnore; }
+            case EState::DcsIgnore: { this->handleDcsIgnore(byte); } break;
+            case EState::DcsEscape: {
+                if (byte == '\\') { m_state = EState::Ground; }
+                else { m_state = EState::DcsIgnore; }
             } break;
         }
     }
@@ -81,16 +81,16 @@ void VtParser::handleGround(unsigned char byte, VtSink & sink) noexcept
 void VtParser::handleEscape(unsigned char byte, VtSink & sink) noexcept
 {
     if (is_c0_control(byte)) { sink.onExecute(byte); return; }
-    if (byte == '[') { this->resetCsi(); m_state = State::eCsiEntry; return; }
-    if (byte == ']') { m_osc_length = 0u; m_state = State::eOscString; return; }
-    if (byte == 'P' or byte == '_' or byte == '^' or byte == 'X') { m_state = State::eDcsIgnore; return; }
+    if (byte == '[') { this->resetCsi(); m_state = EState::CsiEntry; return; }
+    if (byte == ']') { m_osc_length = 0u; m_state = EState::OscString; return; }
+    if (byte == 'P' or byte == '_' or byte == '^' or byte == 'X') { m_state = EState::DcsIgnore; return; }
     if (is_intermediate(byte)) {
         m_esc_intermediate = static_cast<char>(byte);
-        m_state = State::eEscapeIntermediate;
+        m_state = EState::EscapeIntermediate;
         return;
     }
     if (byte >= 0x30u and byte <= 0x7Eu) { sink.onEsc('\0', static_cast<char>(byte)); }
-    m_state = State::eGround;
+    m_state = EState::Ground;
 }
 
 void VtParser::handleEscapeIntermediate(unsigned char byte, VtSink & sink) noexcept
@@ -98,7 +98,7 @@ void VtParser::handleEscapeIntermediate(unsigned char byte, VtSink & sink) noexc
     if (is_c0_control(byte)) { sink.onExecute(byte); return; }
     if (is_intermediate(byte)) { return; }
     if (byte >= 0x30u and byte <= 0x7Eu) { sink.onEsc(m_esc_intermediate, static_cast<char>(byte)); }
-    m_state = State::eGround;
+    m_state = EState::Ground;
 }
 
 void VtParser::handleCsiEntry(unsigned char byte, VtSink & sink) noexcept
@@ -106,29 +106,29 @@ void VtParser::handleCsiEntry(unsigned char byte, VtSink & sink) noexcept
     if (is_c0_control(byte)) { sink.onExecute(byte); return; }
     if (is_csi_prefix(byte)) {
         m_csi.m_prefix = static_cast<char>(byte);
-        m_state = State::eCsiParam;
+        m_state = EState::CsiParam;
         return;
     }
     if (byte >= '0' and byte <= '9') {
         this->pushCsiDigit(byte);
-        m_state = State::eCsiParam;
+        m_state = EState::CsiParam;
         return;
     }
     if (byte == ';' or byte == ':') {
         this->advanceCsiParam(byte == ':');
-        m_state = State::eCsiParam;
+        m_state = EState::CsiParam;
         return;
     }
     if (is_intermediate(byte)) {
         m_csi.m_intermediate = static_cast<char>(byte);
-        m_state = State::eCsiParam;
+        m_state = EState::CsiParam;
         return;
     }
     if (is_csi_final(byte)) {
         this->dispatchCsi(static_cast<char>(byte), sink);
         return;
     }
-    m_state = State::eCsiIgnore;
+    m_state = EState::CsiIgnore;
 }
 
 void VtParser::handleCsiParam(unsigned char byte, VtSink & sink) noexcept
@@ -138,12 +138,12 @@ void VtParser::handleCsiParam(unsigned char byte, VtSink & sink) noexcept
     if (byte == ';' or byte == ':') { this->advanceCsiParam(byte == ':'); return; }
     if (is_intermediate(byte)) { m_csi.m_intermediate = static_cast<char>(byte); return; }
     if (is_csi_final(byte)) { this->dispatchCsi(static_cast<char>(byte), sink); return; }
-    m_state = State::eCsiIgnore;
+    m_state = EState::CsiIgnore;
 }
 
 void VtParser::handleCsiIgnore(unsigned char byte) noexcept
 {
-    if (is_csi_final(byte)) { m_state = State::eGround; }
+    if (is_csi_final(byte)) { m_state = EState::Ground; }
 }
 
 void VtParser::handleOsc(unsigned char byte, VtSink & sink) noexcept
@@ -151,16 +151,16 @@ void VtParser::handleOsc(unsigned char byte, VtSink & sink) noexcept
     if (byte == 0x07u) {
         sink.onOsc(std::string_view {m_osc_buffer.data(), m_osc_length});
         m_osc_length = 0u;
-        m_state = State::eGround;
+        m_state = EState::Ground;
         return;
     }
-    if (byte == 0x1Bu) { m_state = State::eOscEscape; return; }
+    if (byte == 0x1Bu) { m_state = EState::OscEscape; return; }
     if (m_osc_length < m_osc_buffer.size()) { m_osc_buffer[m_osc_length++] = static_cast<char>(byte); }
 }
 
 void VtParser::handleDcsIgnore(unsigned char byte) noexcept
 {
-    if (byte == 0x1Bu) { m_state = State::eDcsEscape; }
+    if (byte == 0x1Bu) { m_state = EState::DcsEscape; }
 }
 
 void VtParser::dispatchCsi(char final_byte, VtSink & sink) noexcept
@@ -168,7 +168,7 @@ void VtParser::dispatchCsi(char final_byte, VtSink & sink) noexcept
     if (m_csi_has_digit and m_csi.m_param_count < CsiSequence::k_max_params) { ++m_csi.m_param_count; }
     m_csi.m_final = final_byte;
     sink.onCsi(m_csi);
-    m_state = State::eGround;
+    m_state = EState::Ground;
 }
 
 void VtParser::pushCsiDigit(unsigned char byte) noexcept

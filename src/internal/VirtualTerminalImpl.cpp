@@ -21,7 +21,7 @@ namespace lcf::vterm::details {
 namespace {
 
 constexpr std::size_t k_max_sync_bytes = 256u * 1024u;
-constexpr TerminalModeFlags k_default_modes = TerminalModeFlags::eAutoWrap | TerminalModeFlags::eCursorVisible;
+constexpr ETerminalModeFlags k_default_modes = ETerminalModeFlags::AutoWrap | ETerminalModeFlags::CursorVisible;
 
 std::atomic<std::uint64_t> g_next_vterm_id {1u};
 
@@ -37,30 +37,30 @@ std::string_view format_into(std::array<char, N> & buffer, std::format_string<Ar
     }
 }
 
-constexpr std::array<TextStyleFlags, 10> k_sgr_set_flags {{
-    TextStyleFlags::eNone,
-    TextStyleFlags::eBold,
-    TextStyleFlags::eDim,
-    TextStyleFlags::eItalic,
-    TextStyleFlags::eUnderline,
-    TextStyleFlags::eNone,
-    TextStyleFlags::eNone,
-    TextStyleFlags::eInverse,
-    TextStyleFlags::eHidden,
-    TextStyleFlags::eStrikethrough,
+constexpr std::array<ETextStyleFlags, 10> k_sgr_set_flags {{
+    ETextStyleFlags::None,
+    ETextStyleFlags::Bold,
+    ETextStyleFlags::Dim,
+    ETextStyleFlags::Italic,
+    ETextStyleFlags::Underline,
+    ETextStyleFlags::None,
+    ETextStyleFlags::None,
+    ETextStyleFlags::Inverse,
+    ETextStyleFlags::Hidden,
+    ETextStyleFlags::Strikethrough,
 }};
 
-constexpr std::array<TextStyleFlags, 10> k_sgr_clear_flags {{
-    TextStyleFlags::eNone,
-    TextStyleFlags::eNone,
-    TextStyleFlags::eBold | TextStyleFlags::eDim,
-    TextStyleFlags::eItalic,
-    TextStyleFlags::eUnderline,
-    TextStyleFlags::eNone,
-    TextStyleFlags::eNone,
-    TextStyleFlags::eInverse,
-    TextStyleFlags::eHidden,
-    TextStyleFlags::eStrikethrough,
+constexpr std::array<ETextStyleFlags, 10> k_sgr_clear_flags {{
+    ETextStyleFlags::None,
+    ETextStyleFlags::None,
+    ETextStyleFlags::Bold | ETextStyleFlags::Dim,
+    ETextStyleFlags::Italic,
+    ETextStyleFlags::Underline,
+    ETextStyleFlags::None,
+    ETextStyleFlags::None,
+    ETextStyleFlags::Inverse,
+    ETextStyleFlags::Hidden,
+    ETextStyleFlags::Strikethrough,
 }};
 
 constexpr std::uint8_t clamp_channel(std::uint16_t value) noexcept
@@ -73,11 +73,11 @@ std::size_t colon_group_end(const CsiSequence & seq, std::size_t start_index) no
     return end;
 }
 
-constexpr bool assign_mouse_mode(MouseTrackingMode & target, MouseTrackingMode mode, bool enabled) noexcept
+constexpr bool assign_mouse_mode(EMouseTrackingMode & target, EMouseTrackingMode mode, bool enabled) noexcept
 {
-    const MouseTrackingMode prev = target;
+    const EMouseTrackingMode prev = target;
     if (enabled) { target = mode; }
-    else if (target == mode) { target = MouseTrackingMode::eNone; }
+    else if (target == mode) { target = EMouseTrackingMode::None; }
     return target != prev;
 }
 
@@ -129,8 +129,8 @@ void apply_sgr_sequence(TextStyle & style, const CsiSequence & seq) noexcept
             const std::size_t group_end = colon_group_end(seq, i);
             unsigned subparam = 1u;
             if (i + 1u <= group_end) { subparam = seq.m_params[i + 1u]; }
-            if (subparam == 0u) { style.m_flags &= ~TextStyleFlags::eUnderline; }
-            else { style.m_flags |= TextStyleFlags::eUnderline; }
+            if (subparam == 0u) { style.m_flags &= ~ETextStyleFlags::Underline; }
+            else { style.m_flags |= ETextStyleFlags::Underline; }
             i = group_end;
             continue;
         }
@@ -232,9 +232,9 @@ VirtualTerminalImpl::VirtualTerminalImpl(std::pmr::memory_resource & resource, c
     m_default_foreground(options.getDefaultForeground()),
     m_default_background(options.getDefaultBackground()),
     m_wake_targets {
-        options.getWakeTarget(WakeTargetKind::eScreen),
-        options.getWakeTarget(WakeTargetKind::eReply),
-        options.getWakeTarget(WakeTargetKind::eBell),
+        options.getWakeTarget(EWakeTargetKind::Screen),
+        options.getWakeTarget(EWakeTargetKind::Reply),
+        options.getWakeTarget(EWakeTargetKind::Bell),
     }
 {
     m_title.reserve(config::k_default_title_max_bytes);
@@ -250,15 +250,15 @@ VirtualTerminalImpl::FeedWakeFlags VirtualTerminalImpl::feedUnlocked(std::string
 
     m_parser.feed(utf8_vt_bytes, *this);
 
-    if (utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput)) {
+    if (utils::has_flags(m_modes, ETerminalModeFlags::SynchronizedOutput)) {
         m_sync_dirty = m_sync_dirty or m_batch_mutated;
         m_sync_bytes += utf8_vt_bytes.size();
         if (m_sync_bytes >= k_max_sync_bytes) {
-            this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
+            this->setModeFlagUnlocked(ETerminalModeFlags::SynchronizedOutput, false);
             m_sync_bytes = 0u;
         }
     }
-    if (not utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput) and (m_batch_mutated or m_sync_dirty)) {
+    if (not utils::has_flags(m_modes, ETerminalModeFlags::SynchronizedOutput) and (m_batch_mutated or m_sync_dirty)) {
         m_sync_dirty = false;
         m_revision.fetch_add(1u, std::memory_order_acq_rel);
         flags.m_screen = true;
@@ -276,9 +276,9 @@ void VirtualTerminalImpl::feed(std::string_view utf8_vt_bytes) noexcept
         std::scoped_lock lock {m_mutex};
         flags = this->feedUnlocked(utf8_vt_bytes);
     }
-    if (flags.m_reply) { this->notifyWakeTarget<WakeTargetKind::eReply>(); }
-    if (flags.m_screen) { this->notifyWakeTarget<WakeTargetKind::eScreen>(); }
-    if (flags.m_bell) { this->notifyWakeTarget<WakeTargetKind::eBell>(); }
+    if (flags.m_reply) { this->notifyWakeTarget<EWakeTargetKind::Reply>(); }
+    if (flags.m_screen) { this->notifyWakeTarget<EWakeTargetKind::Screen>(); }
+    if (flags.m_bell) { this->notifyWakeTarget<EWakeTargetKind::Bell>(); }
 }
 
 std::error_code VirtualTerminalImpl::resize(TerminalSize size) noexcept
@@ -286,12 +286,12 @@ std::error_code VirtualTerminalImpl::resize(TerminalSize size) noexcept
     {
         std::scoped_lock lock {m_mutex};
         if (const std::error_code ec = m_grid.resize(size)) { return ec; }
-        this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
+        this->setModeFlagUnlocked(ETerminalModeFlags::SynchronizedOutput, false);
         m_sync_dirty = false;
         m_sync_bytes = 0u;
         m_revision.fetch_add(1u, std::memory_order_acq_rel);
     }
-    this->notifyWakeTarget<WakeTargetKind::eScreen>();
+    this->notifyWakeTarget<EWakeTargetKind::Screen>();
     return {};
 }
 
@@ -301,7 +301,7 @@ std::error_code VirtualTerminalImpl::resizeAndFeed(TerminalSize size, std::strin
     {
         std::scoped_lock lock {m_mutex};
         if (const std::error_code ec = m_grid.resize(size)) { return ec; }
-        this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
+        this->setModeFlagUnlocked(ETerminalModeFlags::SynchronizedOutput, false);
         m_sync_dirty = false;
         m_sync_bytes = 0u;
         if (not utf8_vt_bytes.empty()) { flags = this->feedUnlocked(utf8_vt_bytes); }
@@ -310,9 +310,9 @@ std::error_code VirtualTerminalImpl::resizeAndFeed(TerminalSize size, std::strin
             flags.m_screen = true;
         }
     }
-    if (flags.m_reply) { this->notifyWakeTarget<WakeTargetKind::eReply>(); }
-    this->notifyWakeTarget<WakeTargetKind::eScreen>();
-    if (flags.m_bell) { this->notifyWakeTarget<WakeTargetKind::eBell>(); }
+    if (flags.m_reply) { this->notifyWakeTarget<EWakeTargetKind::Reply>(); }
+    this->notifyWakeTarget<EWakeTargetKind::Screen>();
+    if (flags.m_bell) { this->notifyWakeTarget<EWakeTargetKind::Bell>(); }
     return {};
 }
 
@@ -323,7 +323,7 @@ void VirtualTerminalImpl::reset() noexcept
         this->resetStateUnlocked(true);
         m_revision.fetch_add(1u, std::memory_order_acq_rel);
     }
-    this->notifyWakeTarget<WakeTargetKind::eScreen>();
+    this->notifyWakeTarget<EWakeTargetKind::Screen>();
 }
 
 void VirtualTerminalImpl::clearScrollback() noexcept
@@ -333,23 +333,23 @@ void VirtualTerminalImpl::clearScrollback() noexcept
         m_grid.clearScrollback();
         m_revision.fetch_add(1u, std::memory_order_acq_rel);
     }
-    this->notifyWakeTarget<WakeTargetKind::eScreen>();
+    this->notifyWakeTarget<EWakeTargetKind::Screen>();
 }
 
 void VirtualTerminalImpl::flushSynchronizedOutput() noexcept
 {
     {
         std::scoped_lock lock {m_mutex};
-        this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
+        this->setModeFlagUnlocked(ETerminalModeFlags::SynchronizedOutput, false);
         m_sync_bytes = 0u;
         if (not m_sync_dirty) { return; }
         m_sync_dirty = false;
         m_revision.fetch_add(1u, std::memory_order_acq_rel);
     }
-    this->notifyWakeTarget<WakeTargetKind::eScreen>();
+    this->notifyWakeTarget<EWakeTargetKind::Screen>();
 }
 
-void VirtualTerminalImpl::setWakeTarget(WakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept
+void VirtualTerminalImpl::setWakeTarget(EWakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept
 {
     const std::size_t index = std::to_underlying(wake_target_kind);
     if (index >= m_wake_targets.size()) { return; }
@@ -365,7 +365,7 @@ std::size_t VirtualTerminalImpl::readReplies(std::span<char> dest) noexcept
 
 EncodedInput VirtualTerminalImpl::encodeKey(KeyEvent event) const noexcept
 {
-    TerminalModeFlags modes = TerminalModeFlags::eNone;
+    ETerminalModeFlags modes = ETerminalModeFlags::None;
     std::uint32_t kitty_flags = 0u;
     {
         std::shared_lock lock {m_mutex};
@@ -377,7 +377,7 @@ EncodedInput VirtualTerminalImpl::encodeKey(KeyEvent event) const noexcept
 
 std::error_code VirtualTerminalImpl::encodePaste(std::string_view utf8_text, std::pmr::string & out) const noexcept
 {
-    TerminalModeFlags modes = TerminalModeFlags::eNone;
+    ETerminalModeFlags modes = ETerminalModeFlags::None;
     {
         std::shared_lock lock {m_mutex};
         modes = m_modes;
@@ -387,8 +387,8 @@ std::error_code VirtualTerminalImpl::encodePaste(std::string_view utf8_text, std
 
 EncodedInput VirtualTerminalImpl::encodeMouse(MouseEvent event) const noexcept
 {
-    TerminalModeFlags modes = TerminalModeFlags::eNone;
-    MouseTrackingMode mouse_mode = MouseTrackingMode::eNone;
+    ETerminalModeFlags modes = ETerminalModeFlags::None;
+    EMouseTrackingMode mouse_mode = EMouseTrackingMode::None;
     {
         std::shared_lock lock {m_mutex};
         modes = m_modes;
@@ -399,7 +399,7 @@ EncodedInput VirtualTerminalImpl::encodeMouse(MouseEvent event) const noexcept
 
 EncodedInput VirtualTerminalImpl::encodeFocus(bool focused) const noexcept
 {
-    TerminalModeFlags modes = TerminalModeFlags::eNone;
+    ETerminalModeFlags modes = ETerminalModeFlags::None;
     {
         std::shared_lock lock {m_mutex};
         modes = m_modes;
@@ -441,11 +441,11 @@ ScreenBufferCapacity VirtualTerminalImpl::getScreenBufferCapacity() const noexce
     };
 }
 
-std::expected<ReadStatus, std::error_code> VirtualTerminalImpl::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept
+std::expected<EReadStatus, std::error_code> VirtualTerminalImpl::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept
 {
     const std::uint64_t current_revision = m_revision.load(std::memory_order_acquire);
     if (target.m_source_id == m_instance_id and target.m_revision == current_revision and target.m_scroll_offset == scroll_offset) {
-        return ReadStatus::eUnchanged;
+        return EReadStatus::Unchanged;
     }
 
     std::shared_lock lock {m_mutex};
@@ -453,7 +453,7 @@ std::expected<ReadStatus, std::error_code> VirtualTerminalImpl::readScreen(Scree
     const std::size_t scrollback_count = m_grid.getScrollbackCount();
     const std::size_t clamped_offset = std::min(scroll_offset, scrollback_count);
     if (target.m_source_id == m_instance_id and target.m_revision == locked_revision and target.m_scroll_offset == clamped_offset) {
-        return ReadStatus::eUnchanged;
+        return EReadStatus::Unchanged;
     }
 
     try {
@@ -473,7 +473,7 @@ std::expected<ReadStatus, std::error_code> VirtualTerminalImpl::readScreen(Scree
 
     target.m_source_id = m_instance_id;
     target.m_revision = locked_revision;
-    return ReadStatus::eUpdated;
+    return EReadStatus::Updated;
 }
 
 void VirtualTerminalImpl::onPrint(char32_t codepoint) noexcept
@@ -640,7 +640,7 @@ void VirtualTerminalImpl::resetStateUnlocked(bool reset_parser) noexcept
     m_working_directory.clear();
     m_last_printed = U' ';
     m_modes = k_default_modes;
-    m_mouse_mode = MouseTrackingMode::eNone;
+    m_mouse_mode = EMouseTrackingMode::None;
     m_sync_dirty = false;
     m_sync_bytes = 0u;
     m_kitty_stack = {};
@@ -648,9 +648,9 @@ void VirtualTerminalImpl::resetStateUnlocked(bool reset_parser) noexcept
     m_batch_reply = false;
 }
 
-bool VirtualTerminalImpl::setModeFlagUnlocked(TerminalModeFlags flag, bool enabled) noexcept
+bool VirtualTerminalImpl::setModeFlagUnlocked(ETerminalModeFlags flag, bool enabled) noexcept
 {
-    const TerminalModeFlags prev = m_modes;
+    const ETerminalModeFlags prev = m_modes;
     if (enabled) { m_modes |= flag; }
     else { m_modes &= ~flag; }
     return m_modes != prev;
@@ -658,10 +658,10 @@ bool VirtualTerminalImpl::setModeFlagUnlocked(TerminalModeFlags flag, bool enabl
 
 void VirtualTerminalImpl::syncGridModesUnlocked() noexcept
 {
-    this->setModeFlagUnlocked(TerminalModeFlags::eAutoWrap, m_grid.isAutoWrap());
-    this->setModeFlagUnlocked(TerminalModeFlags::eOriginMode, m_grid.isOriginMode());
-    this->setModeFlagUnlocked(TerminalModeFlags::eCursorVisible, m_grid.isCursorVisible());
-    this->setModeFlagUnlocked(TerminalModeFlags::eAlternateScreen, m_grid.isAlternateScreen());
+    this->setModeFlagUnlocked(ETerminalModeFlags::AutoWrap, m_grid.isAutoWrap());
+    this->setModeFlagUnlocked(ETerminalModeFlags::OriginMode, m_grid.isOriginMode());
+    this->setModeFlagUnlocked(ETerminalModeFlags::CursorVisible, m_grid.isCursorVisible());
+    this->setModeFlagUnlocked(ETerminalModeFlags::AlternateScreen, m_grid.isAlternateScreen());
 }
 
 void VirtualTerminalImpl::handlePrivateCsi(const CsiSequence & seq) noexcept
@@ -684,31 +684,31 @@ void VirtualTerminalImpl::handleDecPrivateMode(std::uint16_t mode, bool enabled)
 {
     switch (mode) {
         case 1u: {
-            if (this->setModeFlagUnlocked(TerminalModeFlags::eApplicationCursorKeys, enabled)) { m_batch_mutated = true; }
+            if (this->setModeFlagUnlocked(ETerminalModeFlags::ApplicationCursorKeys, enabled)) { m_batch_mutated = true; }
         } break;
         case 6u: {
             m_grid.setOriginMode(enabled);
-            this->setModeFlagUnlocked(TerminalModeFlags::eOriginMode, enabled);
+            this->setModeFlagUnlocked(ETerminalModeFlags::OriginMode, enabled);
             m_batch_mutated = true;
         } break;
         case 7u: {
             m_grid.setAutoWrap(enabled);
-            if (this->setModeFlagUnlocked(TerminalModeFlags::eAutoWrap, enabled)) { m_batch_mutated = true; }
+            if (this->setModeFlagUnlocked(ETerminalModeFlags::AutoWrap, enabled)) { m_batch_mutated = true; }
         } break;
         case 25u: {
             m_grid.setCursorVisible(enabled);
-            if (this->setModeFlagUnlocked(TerminalModeFlags::eCursorVisible, enabled)) { m_batch_mutated = true; }
+            if (this->setModeFlagUnlocked(ETerminalModeFlags::CursorVisible, enabled)) { m_batch_mutated = true; }
         } break;
         case 47u:
         case 1047u: {
             if (enabled) {
                 if (m_grid.enterAlternateScreen(false)) {
-                    this->setModeFlagUnlocked(TerminalModeFlags::eAlternateScreen, true);
+                    this->setModeFlagUnlocked(ETerminalModeFlags::AlternateScreen, true);
                     m_batch_mutated = true;
                 }
             } else {
                 m_grid.leaveAlternateScreen(false);
-                this->setModeFlagUnlocked(TerminalModeFlags::eAlternateScreen, false);
+                this->setModeFlagUnlocked(ETerminalModeFlags::AlternateScreen, false);
                 m_batch_mutated = true;
             }
         } break;
@@ -724,21 +724,21 @@ void VirtualTerminalImpl::handleDecPrivateMode(std::uint16_t mode, bool enabled)
                 m_batch_mutated = true;
             }
         } break;
-        case 9u: { if (assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eX10, enabled)) { m_batch_mutated = true; } } break;
-        case 1000u: { if (assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eNormal, enabled)) { m_batch_mutated = true; } } break;
-        case 1002u: { if (assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eButtonEvent, enabled)) { m_batch_mutated = true; } } break;
-        case 1003u: { if (assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eAnyEvent, enabled)) { m_batch_mutated = true; } } break;
+        case 9u: { if (assign_mouse_mode(m_mouse_mode, EMouseTrackingMode::X10, enabled)) { m_batch_mutated = true; } } break;
+        case 1000u: { if (assign_mouse_mode(m_mouse_mode, EMouseTrackingMode::Normal, enabled)) { m_batch_mutated = true; } } break;
+        case 1002u: { if (assign_mouse_mode(m_mouse_mode, EMouseTrackingMode::ButtonEvent, enabled)) { m_batch_mutated = true; } } break;
+        case 1003u: { if (assign_mouse_mode(m_mouse_mode, EMouseTrackingMode::AnyEvent, enabled)) { m_batch_mutated = true; } } break;
         case 1004u: {
-            if (this->setModeFlagUnlocked(TerminalModeFlags::eFocusReporting, enabled)) { m_batch_mutated = true; }
+            if (this->setModeFlagUnlocked(ETerminalModeFlags::FocusReporting, enabled)) { m_batch_mutated = true; }
         } break;
         case 1006u: {
-            if (this->setModeFlagUnlocked(TerminalModeFlags::eSgrMouse, enabled)) { m_batch_mutated = true; }
+            if (this->setModeFlagUnlocked(ETerminalModeFlags::SgrMouse, enabled)) { m_batch_mutated = true; }
         } break;
         case 2004u: {
-            if (this->setModeFlagUnlocked(TerminalModeFlags::eBracketedPaste, enabled)) { m_batch_mutated = true; }
+            if (this->setModeFlagUnlocked(ETerminalModeFlags::BracketedPaste, enabled)) { m_batch_mutated = true; }
         } break;
         case 2026u: {
-            this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, enabled);
+            this->setModeFlagUnlocked(ETerminalModeFlags::SynchronizedOutput, enabled);
             if (not enabled) { m_sync_bytes = 0u; }
         } break;
         default: break;
@@ -749,21 +749,21 @@ void VirtualTerminalImpl::handleDecRequestMode(std::uint16_t mode) noexcept
 {
     unsigned status = 0u;
     switch (mode) {
-        case 1u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eApplicationCursorKeys)); } break;
-        case 6u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eOriginMode)); } break;
-        case 7u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eAutoWrap)); } break;
-        case 9u: { status = decrqm_status(m_mouse_mode == MouseTrackingMode::eX10); } break;
-        case 25u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eCursorVisible)); } break;
+        case 1u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::ApplicationCursorKeys)); } break;
+        case 6u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::OriginMode)); } break;
+        case 7u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::AutoWrap)); } break;
+        case 9u: { status = decrqm_status(m_mouse_mode == EMouseTrackingMode::X10); } break;
+        case 25u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::CursorVisible)); } break;
         case 47u:
         case 1047u:
-        case 1049u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eAlternateScreen)); } break;
-        case 1000u: { status = decrqm_status(m_mouse_mode == MouseTrackingMode::eNormal); } break;
-        case 1002u: { status = decrqm_status(m_mouse_mode == MouseTrackingMode::eButtonEvent); } break;
-        case 1003u: { status = decrqm_status(m_mouse_mode == MouseTrackingMode::eAnyEvent); } break;
-        case 1004u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eFocusReporting)); } break;
-        case 1006u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eSgrMouse)); } break;
-        case 2004u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eBracketedPaste)); } break;
-        case 2026u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput)); } break;
+        case 1049u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::AlternateScreen)); } break;
+        case 1000u: { status = decrqm_status(m_mouse_mode == EMouseTrackingMode::Normal); } break;
+        case 1002u: { status = decrqm_status(m_mouse_mode == EMouseTrackingMode::ButtonEvent); } break;
+        case 1003u: { status = decrqm_status(m_mouse_mode == EMouseTrackingMode::AnyEvent); } break;
+        case 1004u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::FocusReporting)); } break;
+        case 1006u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::SgrMouse)); } break;
+        case 2004u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::BracketedPaste)); } break;
+        case 2026u: { status = decrqm_status(utils::has_flags(m_modes, ETerminalModeFlags::SynchronizedOutput)); } break;
         default: break;
     }
     std::array<char, 32> reply_buffer {};
@@ -800,12 +800,12 @@ void VirtualTerminalImpl::handleCursorStyle(std::uint16_t style_code) noexcept
 {
     switch (style_code) {
         case 0u:
-        case 1u: { m_grid.setCursorStyle(CursorShape::eBlock, true); } break;
-        case 2u: { m_grid.setCursorStyle(CursorShape::eBlock, false); } break;
-        case 3u: { m_grid.setCursorStyle(CursorShape::eUnderline, true); } break;
-        case 4u: { m_grid.setCursorStyle(CursorShape::eUnderline, false); } break;
-        case 5u: { m_grid.setCursorStyle(CursorShape::eBar, true); } break;
-        case 6u: { m_grid.setCursorStyle(CursorShape::eBar, false); } break;
+        case 1u: { m_grid.setCursorStyle(ECursorShape::Block, true); } break;
+        case 2u: { m_grid.setCursorStyle(ECursorShape::Block, false); } break;
+        case 3u: { m_grid.setCursorStyle(ECursorShape::Underline, true); } break;
+        case 4u: { m_grid.setCursorStyle(ECursorShape::Underline, false); } break;
+        case 5u: { m_grid.setCursorStyle(ECursorShape::Bar, true); } break;
+        case 6u: { m_grid.setCursorStyle(ECursorShape::Bar, false); } break;
         default: return;
     }
     m_batch_mutated = true;
@@ -831,7 +831,7 @@ std::uint32_t VirtualTerminalImpl::activeKittyFlagsUnlocked() const noexcept
     return m_kitty_stack[m_kitty_depth - 1u];
 }
 
-template <WakeTargetKind wake_target_kind>
+template <EWakeTargetKind wake_target_kind>
 void VirtualTerminalImpl::notifyWakeTarget() const noexcept
 {
     static_assert(std::to_underlying(wake_target_kind) < k_wake_target_count);

@@ -21,7 +21,7 @@ int main()
 
     vt::ScreenBuffer screen;
     (void)screen.reserve(term.getScreenBufferCapacity());
-    if (const auto status = term.readScreen(screen); status and *status == vt::ReadStatus::eUpdated) {
+    if (const auto status = term.readScreen(screen); status and *status == vt::EReadStatus::Updated) {
         std::pmr::string text;
         (void)screen.extractText({0u, 0u}, {2u, 39u}, text);
         std::cout << "Title: " << screen.getTitle() << '\n';

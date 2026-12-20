@@ -23,8 +23,8 @@ ScreenBuffer & ScreenBuffer::operator=(ScreenBuffer && other) noexcept
     m_cursor = std::exchange(other.m_cursor, CursorState {});
     m_scrollback_count = std::exchange(other.m_scrollback_count, 0u);
     m_scroll_offset = std::exchange(other.m_scroll_offset, 0u);
-    m_modes = std::exchange(other.m_modes, TerminalModeFlags::eNone);
-    m_mouse_mode = std::exchange(other.m_mouse_mode, MouseTrackingMode::eNone);
+    m_modes = std::exchange(other.m_modes, ETerminalModeFlags::None);
+    m_mouse_mode = std::exchange(other.m_mouse_mode, EMouseTrackingMode::None);
     std::destroy_at(std::addressof(m_cells));
     std::destroy_at(std::addressof(m_row_wrapped));
     std::destroy_at(std::addressof(m_title));

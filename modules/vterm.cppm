@@ -40,19 +40,19 @@ using lcf::vterm::operator&=;
 using lcf::vterm::operator^=;
 
 // Enumerations
-using lcf::vterm::ReadStatus;
-using lcf::vterm::ColorKind;
+using lcf::vterm::EReadStatus;
+using lcf::vterm::EColorKind;
 using lcf::vterm::IndexedColor;
-using lcf::vterm::TextStyleFlags;
-using lcf::vterm::CellWidthKind;
-using lcf::vterm::CursorShape;
-using lcf::vterm::MouseTrackingMode;
-using lcf::vterm::WakeTargetKind;
-using lcf::vterm::TerminalModeFlags;
-using lcf::vterm::KeyCode;
-using lcf::vterm::KeyModifierFlags;
-using lcf::vterm::MouseButton;
-using lcf::vterm::MouseEventKind;
+using lcf::vterm::ETextStyleFlags;
+using lcf::vterm::ECellWidthKind;
+using lcf::vterm::ECursorShape;
+using lcf::vterm::EMouseTrackingMode;
+using lcf::vterm::EWakeTargetKind;
+using lcf::vterm::ETerminalModeFlags;
+using lcf::vterm::EKeyCode;
+using lcf::vterm::EKeyModifierFlags;
+using lcf::vterm::EMouseButton;
+using lcf::vterm::EMouseEventKind;
 
 // Value structs
 using lcf::vterm::Rgb;

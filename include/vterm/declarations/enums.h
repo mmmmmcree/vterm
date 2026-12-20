@@ -9,137 +9,137 @@
 LCF_VTERM_EXPORT
 namespace lcf::vterm {
 
-enum class ReadStatus : std::uint8_t
+enum class EReadStatus : std::uint8_t
 {
-    eUnchanged = 0,
-    eUpdated,
+    Unchanged = 0,
+    Updated,
 };
 
-enum class ColorKind : std::uint8_t
+enum class EColorKind : std::uint8_t
 {
-    eDefault = 0,
-    eIndexed,
-    eRgb,
+    Default = 0,
+    Indexed,
+    Rgb,
 };
 
 enum class IndexedColor : std::uint8_t {};
 
-enum class TextStyleFlags : std::uint8_t
+enum class ETextStyleFlags : std::uint8_t
 {
-    eNone = 0x0u,
-    eBold = 0x1u << 0,
-    eDim = 0x1u << 1,
-    eItalic = 0x1u << 2,
-    eUnderline = 0x1u << 3,
-    eInverse = 0x1u << 4,
-    eHidden = 0x1u << 5,
-    eStrikethrough = 0x1u << 6,
+    None = 0x0u,
+    Bold = 0x1u << 0,
+    Dim = 0x1u << 1,
+    Italic = 0x1u << 2,
+    Underline = 0x1u << 3,
+    Inverse = 0x1u << 4,
+    Hidden = 0x1u << 5,
+    Strikethrough = 0x1u << 6,
 };
 
-enum class CellWidthKind : std::uint8_t
+enum class ECellWidthKind : std::uint8_t
 {
-    eNormal = 0,
-    eWideLead,
-    eWideTrail,
+    Normal = 0,
+    WideLead,
+    WideTrail,
 };
 
-enum class CursorShape : std::uint8_t
+enum class ECursorShape : std::uint8_t
 {
-    eBlock = 0,
-    eUnderline,
-    eBar,
+    Block = 0,
+    Underline,
+    Bar,
 };
 
-enum class MouseTrackingMode : std::uint8_t
+enum class EMouseTrackingMode : std::uint8_t
 {
-    eNone = 0,
-    eX10,
-    eNormal,
-    eButtonEvent,
-    eAnyEvent,
+    None = 0,
+    X10,
+    Normal,
+    ButtonEvent,
+    AnyEvent,
 };
 
-enum class WakeTargetKind : std::uint8_t
+enum class EWakeTargetKind : std::uint8_t
 {
-    eScreen = 0,
-    eReply = 1,
-    eBell = 2,
+    Screen = 0,
+    Reply = 1,
+    Bell = 2,
 };
 
-enum class TerminalModeFlags : std::uint16_t
+enum class ETerminalModeFlags : std::uint16_t
 {
-    eNone = 0x0u,
-    eApplicationCursorKeys = 0x1u << 0,
-    eAutoWrap = 0x1u << 1,
-    eOriginMode = 0x1u << 2,
-    eCursorVisible = 0x1u << 3,
-    eAlternateScreen = 0x1u << 4,
-    eBracketedPaste = 0x1u << 5,
-    eFocusReporting = 0x1u << 6,
-    eSgrMouse = 0x1u << 7,
-    eSynchronizedOutput = 0x1u << 8,
+    None = 0x0u,
+    ApplicationCursorKeys = 0x1u << 0,
+    AutoWrap = 0x1u << 1,
+    OriginMode = 0x1u << 2,
+    CursorVisible = 0x1u << 3,
+    AlternateScreen = 0x1u << 4,
+    BracketedPaste = 0x1u << 5,
+    FocusReporting = 0x1u << 6,
+    SgrMouse = 0x1u << 7,
+    SynchronizedOutput = 0x1u << 8,
 };
 
-enum class KeyCode : std::uint8_t
+enum class EKeyCode : std::uint8_t
 {
-    eCharacter = 0,
-    eEnter,
-    eTab,
-    eBackspace,
-    eEscape,
-    eUp,
-    eDown,
-    eLeft,
-    eRight,
-    eHome,
-    eEnd,
-    ePageUp,
-    ePageDown,
-    eInsert,
-    eDelete,
-    eF1,
-    eF2,
-    eF3,
-    eF4,
-    eF5,
-    eF6,
-    eF7,
-    eF8,
-    eF9,
-    eF10,
-    eF11,
-    eF12,
+    Character = 0,
+    Enter,
+    Tab,
+    Backspace,
+    Escape,
+    Up,
+    Down,
+    Left,
+    Right,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Insert,
+    Delete,
+    F1,
+    F2,
+    F3,
+    F4,
+    F5,
+    F6,
+    F7,
+    F8,
+    F9,
+    F10,
+    F11,
+    F12,
 };
 
-enum class KeyModifierFlags : std::uint8_t
+enum class EKeyModifierFlags : std::uint8_t
 {
-    eNone = 0x0u,
-    eShift = 0x1u << 0,
-    eAlt = 0x1u << 1,
-    eControl = 0x1u << 2,
+    None = 0x0u,
+    Shift = 0x1u << 0,
+    Alt = 0x1u << 1,
+    Control = 0x1u << 2,
 };
 
-enum class MouseButton : std::uint8_t
+enum class EMouseButton : std::uint8_t
 {
-    eNone = 0,
-    eLeft,
-    eMiddle,
-    eRight,
-    eWheelUp,
-    eWheelDown,
+    None = 0,
+    Left,
+    Middle,
+    Right,
+    WheelUp,
+    WheelDown,
 };
 
-enum class MouseEventKind : std::uint8_t
+enum class EMouseEventKind : std::uint8_t
 {
-    ePress = 0,
-    eRelease,
-    eMove,
-    eWheel,
+    Press = 0,
+    Release,
+    Move,
+    Wheel,
 };
 
 template <typename Enum>
 concept vterm_enum_flags_c =
-    std::same_as<Enum, TextStyleFlags> or std::same_as<Enum, TerminalModeFlags> or std::same_as<Enum, KeyModifierFlags>;
+    std::same_as<Enum, ETextStyleFlags> or std::same_as<Enum, ETerminalModeFlags> or std::same_as<Enum, EKeyModifierFlags>;
 
 } // namespace lcf::vterm
 

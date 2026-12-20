@@ -31,8 +31,8 @@ int main()
     vt::VirtualTerminalOptions options;
     options
         .setSize({60u, 10u})
-        .setWakeTarget(vt::WakeTargetKind::eScreen, screen_wakes)
-        .setWakeTarget(vt::WakeTargetKind::eReply, reply_wakes);
+        .setWakeTarget(vt::EWakeTargetKind::Screen, screen_wakes)
+        .setWakeTarget(vt::EWakeTargetKind::Reply, reply_wakes);
 
     auto expected = vt::make_virtual_terminal(options);
     if (not expected) {
@@ -68,6 +68,6 @@ int main()
     std::cout << extracted << '\n';
     std::cout << std::format(
         "Encoded Shift+Enter bytes: {} | Pulled reply bytes: {}\n",
-        term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModifierFlags::eShift}).size(), reply_bytes);
+        term.encodeKey({vt::EKeyCode::Enter, 0u, vt::EKeyModifierFlags::Shift}).size(), reply_bytes);
     return 0;
 }

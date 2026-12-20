@@ -57,7 +57,7 @@ public:
     LCF_VTERM_API void reset() noexcept;
     LCF_VTERM_API void clearScrollback() noexcept;
     LCF_VTERM_API void flushSynchronizedOutput() noexcept;
-    LCF_VTERM_API void setWakeTarget(WakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept;
+    LCF_VTERM_API void setWakeTarget(EWakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept;
     LCF_VTERM_API std::size_t readReplies(std::span<char> dest) noexcept;
     LCF_VTERM_API EncodedInput encodeKey(KeyEvent event) const noexcept;
     LCF_VTERM_API std::error_code encodePaste(std::string_view utf8_text, std::pmr::string & out) const noexcept;
@@ -66,7 +66,7 @@ public:
     LCF_VTERM_API TerminalSnapshot getSnapshot() const noexcept;
     LCF_VTERM_API std::string copyWorkingDirectory() const;
     LCF_VTERM_API ScreenBufferCapacity getScreenBufferCapacity() const noexcept;
-    LCF_VTERM_API std::expected<ReadStatus, std::error_code> readScreen(ScreenBuffer & target, std::size_t scroll_offset = 0u) const noexcept;
+    LCF_VTERM_API std::expected<EReadStatus, std::error_code> readScreen(ScreenBuffer & target, std::size_t scroll_offset = 0u) const noexcept;
 private:
     utils::UniqueHandle<details::VirtualTerminalImpl *> m_impl_uh {};
 };

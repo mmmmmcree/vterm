@@ -48,18 +48,18 @@ struct VtSink
 class VtParser
 {
     static constexpr std::size_t k_max_osc_bytes = 2048u;
-    enum class State : std::uint8_t
+    enum class EState : std::uint8_t
     {
-        eGround = 0,
-        eEscape,
-        eEscapeIntermediate,
-        eCsiEntry,
-        eCsiParam,
-        eCsiIgnore,
-        eOscString,
-        eOscEscape,
-        eDcsIgnore,
-        eDcsEscape,
+        Ground = 0,
+        Escape,
+        EscapeIntermediate,
+        CsiEntry,
+        CsiParam,
+        CsiIgnore,
+        OscString,
+        OscEscape,
+        DcsIgnore,
+        DcsEscape,
     };
 public:
     void reset() noexcept;
@@ -78,7 +78,7 @@ private:
     void advanceCsiParam(bool is_colon) noexcept;
     void resetCsi() noexcept;
 private:
-    State m_state = State::eGround;
+    EState m_state = EState::Ground;
     Utf8StreamDecoder m_utf8_decoder {};
     CsiSequence m_csi {};
     bool m_csi_has_digit = false;

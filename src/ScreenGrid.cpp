@@ -103,7 +103,7 @@ void ScreenGrid::reset() noexcept
     m_cursor_col = 0u;
     m_scroll_top = 0u;
     m_scroll_bottom = static_cast<std::uint16_t>(m_size.getRows() - 1u);
-    m_cursor_shape = CursorShape::eBlock;
+    m_cursor_shape = ECursorShape::Block;
     m_cursor_visible = true;
     m_cursor_blinking = true;
     m_auto_wrap = true;
@@ -146,8 +146,8 @@ void ScreenGrid::putCodepoint(char32_t codepoint, int width) noexcept
     std::span<Cell> row = this->rowSpan(m_cursor_row);
     if (wide) {
         this->clearWideOverlap(m_cursor_row, static_cast<std::uint16_t>(m_cursor_col + 1u));
-        row[m_cursor_col] = Cell {codepoint, m_style, CellWidthKind::eWideLead};
-        row[m_cursor_col + 1u] = Cell {U' ', m_style, CellWidthKind::eWideTrail};
+        row[m_cursor_col] = Cell {codepoint, m_style, ECellWidthKind::WideLead};
+        row[m_cursor_col + 1u] = Cell {U' ', m_style, ECellWidthKind::WideTrail};
         if (m_cursor_col + 2u >= cols) {
             m_cursor_col = static_cast<std::uint16_t>(cols - 1u);
             m_pending_wrap = m_auto_wrap;
@@ -157,7 +157,7 @@ void ScreenGrid::putCodepoint(char32_t codepoint, int width) noexcept
         return;
     }
 
-    row[m_cursor_col] = Cell {codepoint, m_style, CellWidthKind::eNormal};
+    row[m_cursor_col] = Cell {codepoint, m_style, ECellWidthKind::Normal};
     if (m_cursor_col + 1u >= cols) {
         m_pending_wrap = m_auto_wrap;
     } else {
@@ -469,7 +469,7 @@ void ScreenGrid::copyViewport(
 
 Cell ScreenGrid::blankCell() const noexcept
 {
-    return Cell {U' ', TextStyle {.m_background = m_style.m_background}, CellWidthKind::eNormal};
+    return Cell {U' ', TextStyle {.m_background = m_style.m_background}, ECellWidthKind::Normal};
 }
 
 std::span<Cell> ScreenGrid::rowSpan(std::uint16_t row) noexcept

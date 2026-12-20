@@ -46,8 +46,8 @@ public:
         m_cursor(std::exchange(other.m_cursor, CursorState {})),
         m_scrollback_count(std::exchange(other.m_scrollback_count, 0u)),
         m_scroll_offset(std::exchange(other.m_scroll_offset, 0u)),
-        m_modes(std::exchange(other.m_modes, TerminalModeFlags::eNone)),
-        m_mouse_mode(std::exchange(other.m_mouse_mode, MouseTrackingMode::eNone)),
+        m_modes(std::exchange(other.m_modes, ETerminalModeFlags::None)),
+        m_mouse_mode(std::exchange(other.m_mouse_mode, EMouseTrackingMode::None)),
         m_cells(std::move(other.m_cells)),
         m_row_wrapped(std::move(other.m_row_wrapped)),
         m_title(std::move(other.m_title)),
@@ -63,8 +63,8 @@ public:
         m_cursor = {};
         m_scrollback_count = 0u;
         m_scroll_offset = 0u;
-        m_modes = TerminalModeFlags::eNone;
-        m_mouse_mode = MouseTrackingMode::eNone;
+        m_modes = ETerminalModeFlags::None;
+        m_mouse_mode = EMouseTrackingMode::None;
         m_cells.clear();
         m_row_wrapped.clear();
         m_title.clear();
@@ -80,12 +80,12 @@ public:
     CursorState getCursor() const noexcept { return m_cursor; }
     std::size_t getScrollbackCount() const noexcept { return m_scrollback_count; }
     std::size_t getScrollOffset() const noexcept { return m_scroll_offset; }
-    TerminalModeFlags getModes() const noexcept { return m_modes; }
-    MouseTrackingMode getMouseMode() const noexcept { return m_mouse_mode; }
-    bool isAlternateScreen() const noexcept { return utils::has_flags(m_modes, TerminalModeFlags::eAlternateScreen); }
-    bool isBracketedPasteEnabled() const noexcept { return utils::has_flags(m_modes, TerminalModeFlags::eBracketedPaste); }
-    bool isFocusReportingEnabled() const noexcept { return utils::has_flags(m_modes, TerminalModeFlags::eFocusReporting); }
-    bool isMouseTrackingEnabled() const noexcept { return m_mouse_mode != MouseTrackingMode::eNone; }
+    ETerminalModeFlags getModes() const noexcept { return m_modes; }
+    EMouseTrackingMode getMouseMode() const noexcept { return m_mouse_mode; }
+    bool isAlternateScreen() const noexcept { return utils::has_flags(m_modes, ETerminalModeFlags::AlternateScreen); }
+    bool isBracketedPasteEnabled() const noexcept { return utils::has_flags(m_modes, ETerminalModeFlags::BracketedPaste); }
+    bool isFocusReportingEnabled() const noexcept { return utils::has_flags(m_modes, ETerminalModeFlags::FocusReporting); }
+    bool isMouseTrackingEnabled() const noexcept { return m_mouse_mode != EMouseTrackingMode::None; }
     std::string_view getTitle() const noexcept { return m_title; }
     std::string_view getWorkingDirectory() const noexcept { return m_working_directory; }
     LCF_VTERM_API std::error_code extractText(GridPosition start, GridPosition end, std::pmr::string & out) const noexcept;
@@ -105,8 +105,8 @@ private:
     CursorState m_cursor {};
     std::size_t m_scrollback_count = 0;
     std::size_t m_scroll_offset = 0;
-    TerminalModeFlags m_modes = TerminalModeFlags::eNone;
-    MouseTrackingMode m_mouse_mode = MouseTrackingMode::eNone;
+    ETerminalModeFlags m_modes = ETerminalModeFlags::None;
+    EMouseTrackingMode m_mouse_mode = EMouseTrackingMode::None;
     std::pmr::vector<Cell> m_cells;
     std::pmr::vector<std::uint8_t> m_row_wrapped;
     std::pmr::string m_title;

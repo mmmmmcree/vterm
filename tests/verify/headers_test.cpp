@@ -45,7 +45,7 @@ struct NonNoexceptHandleTraits
     static void destroy(int) {}
 };
 
-enum class CustomFlags : std::uint8_t { eNone = 0u, eA = 0x1u << 0, eB = 0x1u << 1 };
+enum class ECustomFlags : std::uint8_t { None = 0u, A = 0x1u << 0, B = 0x1u << 1 };
 
 struct CountingHandleTraits
 {
@@ -65,14 +65,14 @@ struct RefCountedNode
 } // namespace
 
 template <>
-inline constexpr bool lcf::vterm::utils::is_enum_flags_v<CustomFlags> = true;
+inline constexpr bool lcf::vterm::utils::is_enum_flags_v<ECustomFlags> = true;
 
 namespace {
 
 static_assert(vt::wakeable_c<AtomicWakeTarget>);
-static_assert(vt::utils::enum_flags_c<vt::TextStyleFlags> and vt::utils::enum_flags_c<vt::TerminalModeFlags>);
-static_assert(vt::utils::enum_flags_c<vt::KeyModifierFlags> and vt::vterm_enum_flags_c<vt::KeyModifierFlags>);
-static_assert(not vt::utils::enum_flags_c<vt::CellWidthKind>);
+static_assert(vt::utils::enum_flags_c<vt::ETextStyleFlags> and vt::utils::enum_flags_c<vt::ETerminalModeFlags>);
+static_assert(vt::utils::enum_flags_c<vt::EKeyModifierFlags> and vt::vterm_enum_flags_c<vt::EKeyModifierFlags>);
+static_assert(not vt::utils::enum_flags_c<vt::ECellWidthKind>);
 #if !LCF_TEST_USE_MODULES
 static_assert(sizeof(vt::utils::UniqueHandle<vt::details::VirtualTerminalImpl *>) == sizeof(void *));
 static_assert(vt::utils::unique_handle_traits_c<vt::details::VirtualTerminalImpl *, vt::utils::unique_handle_traits<vt::details::VirtualTerminalImpl *>>);
@@ -85,7 +85,7 @@ static_assert(std::same_as<decltype(std::declval<vt::Color>().getIndex()), std::
 static_assert(vt::TerminalSize {}.isEmpty() and vt::TerminalSize {}.getCols() == 0u and vt::TerminalSize {}.getRows() == 0u);
 static_assert(std::same_as<decltype(std::declval<vt::CursorState>().getPosition()), vt::GridPosition>);
 static_assert(std::same_as<decltype(std::declval<vt::MouseEvent>().getPosition()), vt::GridPosition>);
-static_assert(std::same_as<decltype(std::declval<vt::Cell>().getWidthKind()), vt::CellWidthKind>);
+static_assert(std::same_as<decltype(std::declval<vt::Cell>().getWidthKind()), vt::ECellWidthKind>);
 static_assert(sizeof(vt::Color) == 4u and alignof(vt::Color) == 1u and sizeof(vt::Cell) == 12u and alignof(vt::Cell) == 4u);
 static_assert(std::is_trivially_copyable_v<vt::Color> and std::is_trivially_copyable_v<vt::TextStyle> and std::is_trivially_copyable_v<vt::Cell>);
 
@@ -93,29 +93,29 @@ constexpr bool test_color_and_cell_roundtrip() noexcept
 {
     constexpr vt::Color def {}, idx {vt::IndexedColor {196u}}, rgb {12u, 34u, 56u}, rgb_struct {vt::Rgb {12u, 34u, 56u}};
     constexpr vt::Rgb expected_rgb {12u, 34u, 56u};
-    if (def.getKind() != vt::ColorKind::eDefault or not def.isDefault() or def.isIndexed() or def.isRgb()) { return false; }
+    if (def.getKind() != vt::EColorKind::Default or not def.isDefault() or def.isIndexed() or def.isRgb()) { return false; }
     if (def.getIndex().has_value() or def.getRgb().has_value() or not std::holds_alternative<std::monostate>(def.getValue())) { return false; }
     if (vt::Color {vt::Color::value_t {std::monostate {}}} != def) { return false; }
     if (def == vt::Color {vt::IndexedColor {0u}} or def == vt::Color {0u, 0u, 0u}) { return false; }
-    if (idx.getKind() != vt::ColorKind::eIndexed or idx.isDefault() or not idx.isIndexed() or idx.isRgb()) { return false; }
+    if (idx.getKind() != vt::EColorKind::Indexed or idx.isDefault() or not idx.isIndexed() or idx.isRgb()) { return false; }
     if (idx.getIndex() != vt::IndexedColor {196u} or idx.getRgb().has_value()) { return false; }
     if (not std::holds_alternative<vt::IndexedColor>(idx.getValue()) or std::get<vt::IndexedColor>(idx.getValue()) != vt::IndexedColor {196u}) { return false; }
     if (vt::Color {vt::Color::value_t {vt::IndexedColor {196u}}} != idx or idx == def) { return false; }
-    if (rgb != rgb_struct or rgb.getKind() != vt::ColorKind::eRgb or rgb.isDefault() or rgb.isIndexed() or not rgb.isRgb()) { return false; }
+    if (rgb != rgb_struct or rgb.getKind() != vt::EColorKind::Rgb or rgb.isDefault() or rgb.isIndexed() or not rgb.isRgb()) { return false; }
     if (rgb.getIndex().has_value() or rgb.getRgb() != expected_rgb) { return false; }
     if (not std::holds_alternative<vt::Rgb>(rgb.getValue()) or std::get<vt::Rgb>(rgb.getValue()) != expected_rgb) { return false; }
     if (vt::Color {vt::Color::value_t {expected_rgb}} != rgb or rgb == idx) { return false; }
     constexpr vt::Cell blank {};
-    if (not blank.isBlank() or blank.getCodepoint() != U' ' or blank.getWidthKind() != vt::CellWidthKind::eNormal) { return false; }
+    if (not blank.isBlank() or blank.getCodepoint() != U' ' or blank.getWidthKind() != vt::ECellWidthKind::Normal) { return false; }
     if (blank.getStyle() != vt::TextStyle {}) { return false; }
-    constexpr vt::TextStyleFlags all_flags =
-        vt::TextStyleFlags::eBold | vt::TextStyleFlags::eDim | vt::TextStyleFlags::eItalic |
-        vt::TextStyleFlags::eUnderline | vt::TextStyleFlags::eInverse | vt::TextStyleFlags::eHidden | vt::TextStyleFlags::eStrikethrough;
+    constexpr vt::ETextStyleFlags all_flags =
+        vt::ETextStyleFlags::Bold | vt::ETextStyleFlags::Dim | vt::ETextStyleFlags::Italic |
+        vt::ETextStyleFlags::Underline | vt::ETextStyleFlags::Inverse | vt::ETextStyleFlags::Hidden | vt::ETextStyleFlags::Strikethrough;
     constexpr vt::TextStyle styled {idx, rgb, all_flags};
-    constexpr vt::Cell packed {U'\U0010FFFF', styled, vt::CellWidthKind::eWideLead};
+    constexpr vt::Cell packed {U'\U0010FFFF', styled, vt::ECellWidthKind::WideLead};
     if (packed.getCodepoint() != U'\U0010FFFF' or packed.getStyle() != styled) { return false; }
     if (not packed.isWideLead() or packed.isWideTrail() or packed.isBlank()) { return false; }
-    constexpr vt::Cell masked {static_cast<char32_t>(0xFF000041u), vt::TextStyle {}, vt::CellWidthKind::eWideTrail};
+    constexpr vt::Cell masked {static_cast<char32_t>(0xFF000041u), vt::TextStyle {}, vt::ECellWidthKind::WideTrail};
     return masked.getCodepoint() == U'A' and masked.isWideTrail();
 }
 
@@ -157,7 +157,7 @@ void read_updated(const vt::VirtualTerminal & term, vt::ScreenBuffer & screen, s
 {
     const auto status = term.readScreen(screen, offset);
     ASSERT_TRUE(status.has_value()) << status.error().message();
-    EXPECT_EQ(*status, vt::ReadStatus::eUpdated);
+    EXPECT_EQ(*status, vt::EReadStatus::Updated);
 }
 vt::ScreenBuffer read_screen(const vt::VirtualTerminal & term, std::size_t offset = 0u) { vt::ScreenBuffer s; read_updated(term, s, offset); return s; }
 
@@ -224,8 +224,8 @@ TEST(VirtualTerminalApi, OptionsValidationStorageAndPmrBudget)
     EXPECT_EQ(extracted, "PMR_OK");
     ASSERT_EQ(term.encodePaste("hello\r\nworld", pasted), std::error_code {});
     EXPECT_EQ(pasted, "\x1B[200~hello\nworld\x1B[201~");
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModifierFlags::eShift}).view(), "\x1B[13;2u");
-    EXPECT_EQ(term.readScreen(screen).value_or(vt::ReadStatus::eUpdated), vt::ReadStatus::eUnchanged);
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Enter, 0u, vt::EKeyModifierFlags::Shift}).view(), "\x1B[13;2u");
+    EXPECT_EQ(term.readScreen(screen).value_or(vt::EReadStatus::Updated), vt::EReadStatus::Unchanged);
 
     constexpr std::size_t k_max = std::numeric_limits<std::size_t>::max();
     EXPECT_EQ((vt::StorageRequirements {k_max - 4u, 8u} + vt::StorageRequirements {16u, 8u}).getSizeBytes(), k_max);
@@ -250,11 +250,11 @@ TEST(VirtualTerminalApi, DefaultAndMovedFromTerminalAreNullSafe)
         term_p->feed("\x1B[2Jhello\x1B[6n");
         EXPECT_EQ(term_p->resize({10u, 5u}), invalid); EXPECT_EQ(term_p->resizeAndFeed({10u, 5u}, "x"), invalid);
         term_p->reset(); term_p->clearScrollback(); term_p->flushSynchronizedOutput();
-        term_p->setWakeTarget(vt::WakeTargetKind::eScreen, wake);
+        term_p->setWakeTarget(vt::EWakeTargetKind::Screen, wake);
         EXPECT_EQ(term_p->readReplies(buf), 0u);
-        EXPECT_TRUE(term_p->encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModifierFlags::eNone}).isEmpty());
+        EXPECT_TRUE(term_p->encodeKey({vt::EKeyCode::Enter, 0u, vt::EKeyModifierFlags::None}).isEmpty());
         EXPECT_EQ(term_p->encodePaste("abc", paste), invalid); EXPECT_TRUE(paste.empty());
-        EXPECT_TRUE(term_p->encodeMouse({vt::MouseEventKind::ePress, vt::MouseButton::eLeft, {0u, 0u}, vt::KeyModifierFlags::eNone}).isEmpty());
+        EXPECT_TRUE(term_p->encodeMouse({vt::EMouseEventKind::Press, vt::EMouseButton::Left, {0u, 0u}, vt::EKeyModifierFlags::None}).isEmpty());
         EXPECT_TRUE(term_p->encodeFocus(true).isEmpty());
         EXPECT_EQ(term_p->getSnapshot(), vt::TerminalSnapshot {}); EXPECT_TRUE(term_p->copyWorkingDirectory().empty());
         EXPECT_EQ(term_p->getScreenBufferCapacity(), vt::ScreenBufferCapacity {});
@@ -304,14 +304,14 @@ TEST(VirtualTerminalApi, WakeTargetsAndReplyRingSemantics)
     AtomicWakeTarget screen_wake {}, reply_wake {}, bell_wake {};
     vt::VirtualTerminalOptions options;
     options.setSize({20u, 4u}).setReplyBufferBytes(10u)
-        .setWakeTarget(vt::WakeTargetKind::eScreen, screen_wake).setWakeTarget(vt::WakeTargetKind::eReply, reply_wake)
-        .setWakeTarget(vt::WakeTargetKind::eBell, bell_wake).setWakeTarget(static_cast<vt::WakeTargetKind>(99u), reply_wake);
+        .setWakeTarget(vt::EWakeTargetKind::Screen, screen_wake).setWakeTarget(vt::EWakeTargetKind::Reply, reply_wake)
+        .setWakeTarget(vt::EWakeTargetKind::Bell, bell_wake).setWakeTarget(static_cast<vt::EWakeTargetKind>(99u), reply_wake);
     vt::VirtualTerminal term = make_term(options);
-    term.setWakeTarget(static_cast<vt::WakeTargetKind>(255u), reply_wake);
-    EXPECT_EQ(options.getWakeTarget(static_cast<vt::WakeTargetKind>(99u)), vt::utils::AnyWakeableRef {});
+    term.setWakeTarget(static_cast<vt::EWakeTargetKind>(255u), reply_wake);
+    EXPECT_EQ(options.getWakeTarget(static_cast<vt::EWakeTargetKind>(99u)), vt::utils::AnyWakeableRef {});
     const auto pending = [&] { return term.getSnapshot().getPendingReplyBytes(); };
 
-    // DSR followed immediately by ESC c clears the reply ring -> must NOT wake eReply.
+    // DSR followed immediately by ESC c clears the reply ring -> must NOT wake Reply.
     term.feed("\x1B[6n\x1B" "c");
     EXPECT_EQ(reply_wake.count(), 0u); EXPECT_EQ(pending(), 0u); EXPECT_TRUE(drain_replies(term).empty());
 
@@ -331,7 +331,7 @@ TEST(VirtualTerminalApi, WakeTargetsAndReplyRingSemantics)
     term.feed("\x1B[2;3H\x1B[6n");
     EXPECT_EQ(pending(), 10u); EXPECT_EQ(drain_replies(term), "\x1B[0n\x1B[2;3R");
 
-    // BEL coalesces wake notifications per feed() batch without waking eScreen.
+    // BEL coalesces wake notifications per feed() batch without waking Screen.
     const std::size_t screen_wakes = screen_wake.count();
     term.feed("\x07\x07");
     EXPECT_EQ(term.getSnapshot().getBellCount(), 2u); EXPECT_EQ(bell_wake.count(), 1u); EXPECT_EQ(screen_wake.count(), screen_wakes);
@@ -344,18 +344,18 @@ TEST(VirtualTerminalApi, EscapeRisPerformsCompleteReset)
     AtomicWakeTarget screen_wake {}, reply_wake {};
     vt::VirtualTerminal term = make_term(
         vt::VirtualTerminalOptions {}.setSize({20u, 6u}).setMaxScrollbackLines(16u)
-            .setWakeTarget(vt::WakeTargetKind::eScreen, screen_wake).setWakeTarget(vt::WakeTargetKind::eReply, reply_wake));
+            .setWakeTarget(vt::EWakeTargetKind::Screen, screen_wake).setWakeTarget(vt::EWakeTargetKind::Reply, reply_wake));
     term.feed("S0\r\nS1\r\nS2\r\nS3\r\nS4\r\nS5\r\nS6\r\nS7\x1B]2;DirtyTitle\x07\x1B]7;file:///tmp/dirty\x07");
     term.feed("\x1B[?1h\x1B[?6h\x1B[?7l\x1B[?25l\x1B[?1000h\x1B[?1004h\x1B[?1006h\x1B[?2004h\x1B[?1049h\x1B[2;4r\x1B[>5u\x1B(0\x1B" "7\x1B[?2026h\x1B[6n");
     const vt::TerminalSnapshot dirty = term.getSnapshot();
     EXPECT_EQ(dirty.getKittyKeyboardFlags(), 5u); EXPECT_GT(dirty.getPendingReplyBytes(), 0u);
-    EXPECT_TRUE(vt::utils::has_flags(dirty.getModes(), vt::TerminalModeFlags::eSynchronizedOutput));
+    EXPECT_TRUE(vt::utils::has_flags(dirty.getModes(), vt::ETerminalModeFlags::SynchronizedOutput));
 
     term.feed("\x1B" "c");
     const vt::TerminalSnapshot clean = term.getSnapshot();
     EXPECT_GT(clean.getRevision(), dirty.getRevision()); EXPECT_EQ(clean.getScrollbackCount(), 0u); EXPECT_EQ(clean.getPendingReplyBytes(), 0u);
-    EXPECT_EQ(clean.getMouseMode(), vt::MouseTrackingMode::eNone); EXPECT_EQ(clean.getKittyKeyboardFlags(), 0u);
-    EXPECT_EQ(clean.getModes(), vt::TerminalModeFlags::eAutoWrap | vt::TerminalModeFlags::eCursorVisible);
+    EXPECT_EQ(clean.getMouseMode(), vt::EMouseTrackingMode::None); EXPECT_EQ(clean.getKittyKeyboardFlags(), 0u);
+    EXPECT_EQ(clean.getModes(), vt::ETerminalModeFlags::AutoWrap | vt::ETerminalModeFlags::CursorVisible);
     EXPECT_EQ(clean.getCursor().getPosition(), (vt::GridPosition {0u, 0u})); EXPECT_TRUE(clean.getCursor().isVisible());
 
     vt::ScreenBuffer screen = read_screen(term);
@@ -396,7 +396,7 @@ TEST(VirtualTerminalApi, SgrColorsBceWideUtf8AndDecGraphics)
     term.feed("\x1B[1;3;4:3;38;2;80;200;255;48:2::10:20:30mX\x1B[0m\x1B[48;5;208m\x1B[K\x1B[0m\x1B[2;1H\x1B[4;21mU\x1B[24mN");
     const vt::ScreenBuffer screen = read_screen(term);
     const vt::Cell x_cell = screen.getCell(0u, 0u), bce_cell = screen.getCell(0u, 5u);
-    EXPECT_EQ(x_cell.getCodepoint(), U'X'); EXPECT_EQ(x_cell.getWidthKind(), vt::CellWidthKind::eNormal);
+    EXPECT_EQ(x_cell.getCodepoint(), U'X'); EXPECT_EQ(x_cell.getWidthKind(), vt::ECellWidthKind::Normal);
     EXPECT_TRUE(x_cell.getStyle().isBold()); EXPECT_TRUE(x_cell.getStyle().isItalic()); EXPECT_TRUE(x_cell.getStyle().isUnderlined());
     EXPECT_EQ(x_cell.getStyle().getForeground().getRgb(), (vt::Rgb {80u, 200u, 255u}));
     EXPECT_EQ(x_cell.getStyle().getBackground().getRgb(), (vt::Rgb {10u, 20u, 30u}));
@@ -408,7 +408,7 @@ TEST(VirtualTerminalApi, SgrColorsBceWideUtf8AndDecGraphics)
     vt::VirtualTerminal utf8 = make_term({10u, 3u});
     utf8.feed("\xE4\xB8"); utf8.feed("\xAD" "A\x1B[1;2H!\x1B[2;1H\x1B(0qq\x1B(B");
     const vt::ScreenBuffer us = read_screen(utf8);
-    EXPECT_EQ(us.getCell(0u, 0u).getCodepoint(), U' '); EXPECT_EQ(us.getCell(0u, 0u).getWidthKind(), vt::CellWidthKind::eNormal);
+    EXPECT_EQ(us.getCell(0u, 0u).getCodepoint(), U' '); EXPECT_EQ(us.getCell(0u, 0u).getWidthKind(), vt::ECellWidthKind::Normal);
     EXPECT_EQ(us.getCell(0u, 1u).getCodepoint(), U'!'); EXPECT_EQ(us.getCell(0u, 2u).getCodepoint(), U'A');
     EXPECT_EQ(us.getCell(1u, 0u).getCodepoint(), U'\u2500'); EXPECT_EQ(us.getCell(1u, 1u).getCodepoint(), U'\u2500');
 }
@@ -418,7 +418,7 @@ TEST(VirtualTerminalApi, ScrollbackAltScreenAndSyncOutput)
     AtomicWakeTarget screen_wake {};
     vt::VirtualTerminal term = make_term(
         vt::VirtualTerminalOptions {}.setSize({20u, 4u}).setMaxScrollbackLines(32u).setScrollbackCellCapacity(1024u)
-            .setWakeTarget(vt::WakeTargetKind::eScreen, screen_wake));
+            .setWakeTarget(vt::EWakeTargetKind::Screen, screen_wake));
     for (int i = 1; i <= 10; ++i) { term.feed("LINE_" + std::to_string(i)); if (i < 10) { term.feed("\r\n"); } }
     vt::ScreenBuffer live = read_screen(term, 0u);
     const vt::ScreenBuffer scrolled = read_screen(term, 4u);
@@ -444,7 +444,7 @@ TEST(VirtualTerminalApi, ScrollbackAltScreenAndSyncOutput)
     term.feed("\x1B[?2026h\x1B[1;1HSYNC\x1B[K"); EXPECT_EQ(term.getSnapshot().getRevision(), rev_flush);
     term.flushSynchronizedOutput();
     EXPECT_GT(term.getSnapshot().getRevision(), rev_flush);
-    EXPECT_FALSE(vt::utils::has_flags(term.getSnapshot().getModes(), vt::TerminalModeFlags::eSynchronizedOutput));
+    EXPECT_FALSE(vt::utils::has_flags(term.getSnapshot().getModes(), vt::ETerminalModeFlags::SynchronizedOutput));
     read_updated(term, live); EXPECT_EQ(row_text(live, 0u), "SYNC");
 }
 
@@ -454,7 +454,7 @@ TEST(VirtualTerminalApi, QueriesTitleThemeDecrqmAndKittyProtocol)
     vt::VirtualTerminal term = make_term(
         vt::VirtualTerminalOptions {}.setSize({40u, 10u})
             .setDefaultForeground({0xE0u, 0xE4u, 0xEAu}).setDefaultBackground({0x12u, 0x16u, 0x1Eu})
-            .setWakeTarget(vt::WakeTargetKind::eReply, reply_wake));
+            .setWakeTarget(vt::EWakeTargetKind::Reply, reply_wake));
     term.feed("\x1B]2;Agy Session\x07\x1B[3;7H\x1B[6n\x1B[?2026$p\x1B]10;?\x07\x1B]11;?\x07\x1B[>1u\x1B[?u");
     const std::string replies = drain_replies(term);
     for (const std::string_view expected : {"\x1B[3;7R", "\x1B[?2026;2$y", "\x1B]10;rgb:e0e0/e4e4/eaea\x1B\\", "\x1B]11;rgb:1212/1616/1e1e\x1B\\", "\x1B[?1u"}) {
@@ -474,15 +474,15 @@ TEST(VirtualTerminalApi, QueriesTitleThemeDecrqmAndKittyProtocol)
 TEST(VirtualTerminalApi, ModeOnlyChangesUpdateAndSkipNoOps)
 {
     AtomicWakeTarget screen_wake {};
-    vt::VirtualTerminal term = make_term(vt::VirtualTerminalOptions {}.setSize({20u, 4u}).setWakeTarget(vt::WakeTargetKind::eScreen, screen_wake));
+    vt::VirtualTerminal term = make_term(vt::VirtualTerminalOptions {}.setSize({20u, 4u}).setWakeTarget(vt::EWakeTargetKind::Screen, screen_wake));
     vt::ScreenBuffer screen = read_screen(term);
-    struct ModeCase { std::string_view m_seq; vt::TerminalModeFlags m_flag; bool m_expected; };
+    struct ModeCase { std::string_view m_seq; vt::ETerminalModeFlags m_flag; bool m_expected; };
     const std::array<ModeCase, 5> cases {{
-        {"\x1B[?2004h", vt::TerminalModeFlags::eBracketedPaste, true},
-        {"\x1B[?1004h", vt::TerminalModeFlags::eFocusReporting, true},
-        {"\x1B[?1006h", vt::TerminalModeFlags::eSgrMouse, true},
-        {"\x1B[?1h", vt::TerminalModeFlags::eApplicationCursorKeys, true},
-        {"\x1B[?7l", vt::TerminalModeFlags::eAutoWrap, false},
+        {"\x1B[?2004h", vt::ETerminalModeFlags::BracketedPaste, true},
+        {"\x1B[?1004h", vt::ETerminalModeFlags::FocusReporting, true},
+        {"\x1B[?1006h", vt::ETerminalModeFlags::SgrMouse, true},
+        {"\x1B[?1h", vt::ETerminalModeFlags::ApplicationCursorKeys, true},
+        {"\x1B[?7l", vt::ETerminalModeFlags::AutoWrap, false},
     }};
     for (const auto & tc : cases) {
         const std::uint64_t rev = term.getSnapshot().getRevision();
@@ -499,17 +499,17 @@ TEST(VirtualTerminalApi, ModeOnlyChangesUpdateAndSkipNoOps)
 
     // ?1000h updates ScreenBuffer mouse mode; ?1002l must NOT disable ?1000.
     term.feed("\x1B[?1000h"); read_updated(term, screen);
-    EXPECT_EQ(screen.getMouseMode(), vt::MouseTrackingMode::eNormal); EXPECT_TRUE(screen.isMouseTrackingEnabled());
+    EXPECT_EQ(screen.getMouseMode(), vt::EMouseTrackingMode::Normal); EXPECT_TRUE(screen.isMouseTrackingEnabled());
     const std::uint64_t rev_mouse = term.getSnapshot().getRevision();
     term.feed("\x1B[?1002l");
-    EXPECT_EQ(term.getSnapshot().getRevision(), rev_mouse); EXPECT_EQ(term.getSnapshot().getMouseMode(), vt::MouseTrackingMode::eNormal);
+    EXPECT_EQ(term.getSnapshot().getRevision(), rev_mouse); EXPECT_EQ(term.getSnapshot().getMouseMode(), vt::EMouseTrackingMode::Normal);
 }
 
 TEST(VirtualTerminalApi, Osc7AndOsc99WorkingDirectoryTracking)
 {
     AtomicWakeTarget screen_wake {};
     vt::VirtualTerminal term = make_term(
-        vt::VirtualTerminalOptions {}.setSize({40u, 6u}).setMaxSize({40u, 6u}).setWakeTarget(vt::WakeTargetKind::eScreen, screen_wake));
+        vt::VirtualTerminalOptions {}.setSize({40u, 6u}).setMaxSize({40u, 6u}).setWakeTarget(vt::EWakeTargetKind::Screen, screen_wake));
     vt::ScreenBuffer screen;
     struct CwdCase { std::string_view m_seq; std::string_view m_expected; };
     const std::array<CwdCase, 8> valid_cases {{
@@ -544,22 +544,22 @@ TEST(VirtualTerminalApi, Osc7AndOsc99WorkingDirectoryTracking)
 TEST(VirtualTerminalApi, InputEncodingKeysPasteMouseAndFocus)
 {
     vt::VirtualTerminal term = make_term({80u, 24u});
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModifierFlags::eNone}), "\r");
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eEnter, 0u, vt::KeyModifierFlags::eShift}), "\x1B[13;2u");
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eTab, 0u, vt::KeyModifierFlags::eShift}), "\x1B[Z");
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eUp, 0u, vt::KeyModifierFlags::eNone}), "\x1B[A");
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eCharacter, U'c', vt::KeyModifierFlags::eControl}), "\x03");
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eLeft, 0u, vt::KeyModifierFlags::eControl}), "\x1B[1;5D");
-    EXPECT_TRUE(vt::utils::has_flags(vt::KeyModifierFlags::eShift | vt::KeyModifierFlags::eControl, vt::KeyModifierFlags::eShift));
-    EXPECT_EQ(vt::utils::bit_or(vt::KeyModifierFlags::eAlt, vt::KeyModifierFlags::eShift), vt::KeyModifierFlags::eAlt | vt::KeyModifierFlags::eShift);
-    { using namespace vt::utils::operators; EXPECT_EQ(CustomFlags::eA | CustomFlags::eB, vt::utils::bit_or(CustomFlags::eA, CustomFlags::eB)); }
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Enter, 0u, vt::EKeyModifierFlags::None}), "\r");
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Enter, 0u, vt::EKeyModifierFlags::Shift}), "\x1B[13;2u");
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Tab, 0u, vt::EKeyModifierFlags::Shift}), "\x1B[Z");
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Up, 0u, vt::EKeyModifierFlags::None}), "\x1B[A");
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Character, U'c', vt::EKeyModifierFlags::Control}), "\x03");
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Left, 0u, vt::EKeyModifierFlags::Control}), "\x1B[1;5D");
+    EXPECT_TRUE(vt::utils::has_flags(vt::EKeyModifierFlags::Shift | vt::EKeyModifierFlags::Control, vt::EKeyModifierFlags::Shift));
+    EXPECT_EQ(vt::utils::bit_or(vt::EKeyModifierFlags::Alt, vt::EKeyModifierFlags::Shift), vt::EKeyModifierFlags::Alt | vt::EKeyModifierFlags::Shift);
+    { using namespace vt::utils::operators; EXPECT_EQ(ECustomFlags::A | ECustomFlags::B, vt::utils::bit_or(ECustomFlags::A, ECustomFlags::B)); }
 
     term.feed("\x1B[?1h\x1B[?2004h\x1B[?1000h\x1B[?1006h\x1B[?1004h");
-    EXPECT_EQ(term.encodeKey({vt::KeyCode::eUp, 0u, vt::KeyModifierFlags::eNone}), "\x1BOA");
+    EXPECT_EQ(term.encodeKey({vt::EKeyCode::Up, 0u, vt::EKeyModifierFlags::None}), "\x1BOA");
     std::pmr::string pasted;
     ASSERT_EQ(term.encodePaste("a\r\nb\x1B[201~c", pasted), std::error_code {}); EXPECT_EQ(pasted, "\x1B[200~a\nb" "c\x1B[201~");
-    EXPECT_EQ(term.encodeMouse({vt::MouseEventKind::ePress, vt::MouseButton::eLeft, {4u, 9u}, vt::KeyModifierFlags::eNone}), "\x1B[<0;10;5M");
-    EXPECT_EQ(term.encodeMouse({vt::MouseEventKind::eRelease, vt::MouseButton::eLeft, {4u, 9u}, vt::KeyModifierFlags::eNone}), "\x1B[<0;10;5m");
+    EXPECT_EQ(term.encodeMouse({vt::EMouseEventKind::Press, vt::EMouseButton::Left, {4u, 9u}, vt::EKeyModifierFlags::None}), "\x1B[<0;10;5M");
+    EXPECT_EQ(term.encodeMouse({vt::EMouseEventKind::Release, vt::EMouseButton::Left, {4u, 9u}, vt::EKeyModifierFlags::None}), "\x1B[<0;10;5m");
     EXPECT_EQ(term.encodeFocus(true), "\x1B[I"); EXPECT_EQ(term.encodeFocus(false), "\x1B[O");
 }
 
@@ -570,7 +570,7 @@ TEST(VirtualTerminalApi, ResizeWideClipVerticalAnchorAndAtomicFeed)
     vt::ScreenBuffer screen = read_screen(wide_term);
     EXPECT_EQ(screen.getCols(), 3u);
     EXPECT_EQ(screen.getCell(0u, 0u).getCodepoint(), U'A'); EXPECT_EQ(screen.getCell(0u, 1u).getCodepoint(), U'B');
-    EXPECT_EQ(screen.getCell(0u, 2u).getCodepoint(), U' '); EXPECT_EQ(screen.getCell(0u, 2u).getWidthKind(), vt::CellWidthKind::eNormal);
+    EXPECT_EQ(screen.getCell(0u, 2u).getCodepoint(), U' '); EXPECT_EQ(screen.getCell(0u, 2u).getWidthKind(), vt::ECellWidthKind::Normal);
     ASSERT_EQ(wide_term.resize({12u, 6u}), std::error_code {}); read_updated(wide_term, screen);
     EXPECT_EQ(screen.getSize(), (vt::TerminalSize {12u, 6u}));
     EXPECT_EQ(screen.getCell(0u, 0u).getCodepoint(), U'A'); EXPECT_EQ(screen.getCell(0u, 1u).getCodepoint(), U'B');
@@ -603,7 +603,7 @@ TEST(VirtualTerminalApi, LazyAllocationAndOomSafety)
         options.setSize({20u, 4u}).setMaxSize({80u, 24u}).setMaxScrollbackLines(100u)
             .setScrollbackCellCapacity(8192u).setReplyBufferBytes(128u).setMemoryResource(resource);
         vt::VirtualTerminal term = make_term(options);
-        const auto has_alt = [&] { return vt::utils::has_flags(term.getSnapshot().getModes(), vt::TerminalModeFlags::eAlternateScreen); };
+        const auto has_alt = [&] { return vt::utils::has_flags(term.getSnapshot().getModes(), vt::ETerminalModeFlags::AlternateScreen); };
         EXPECT_EQ(resource.countSize(k_screen_bytes), 1u); EXPECT_EQ(resource.countSize(k_sb_bytes), 0u);
 
         const std::size_t allocs_resize = resource.m_alloc_calls;

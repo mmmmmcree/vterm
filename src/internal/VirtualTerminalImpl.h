@@ -50,6 +50,7 @@ public:
     std::pmr::memory_resource & getMemoryResource() const noexcept { return m_resource; }
     void feed(std::string_view utf8_vt_bytes) noexcept;
     std::error_code resize(TerminalSize size) noexcept;
+    std::error_code resizeAndFeed(TerminalSize size, std::string_view utf8_vt_bytes) noexcept;
     void reset() noexcept;
     void clearScrollback() noexcept;
     void flushSynchronizedOutput() noexcept;
@@ -60,6 +61,7 @@ public:
     EncodedInput encodeMouse(MouseEvent event) const noexcept;
     EncodedInput encodeFocus(bool focused) const noexcept;
     TerminalSnapshot getSnapshot() const noexcept;
+    std::string copyWorkingDirectory() const;
     ScreenBufferCapacity getScreenBufferCapacity() const noexcept;
     std::expected<ReadStatus, std::error_code> readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept;
 public:
@@ -69,8 +71,16 @@ public:
     void onCsi(const CsiSequence & seq) noexcept override;
     void onOsc(std::string_view payload) noexcept override;
 private:
+    struct FeedWakeFlags
+    {
+        bool m_screen = false;
+        bool m_reply = false;
+        bool m_bell = false;
+    };
+
     template <WakeTargetKind wake_target_kind>
     void notifyWakeTarget() const noexcept;
+    FeedWakeFlags feedUnlocked(std::string_view utf8_vt_bytes) noexcept;
     void resetStateUnlocked(bool reset_parser) noexcept;
     bool setModeFlagUnlocked(TerminalModeFlags flag, bool enabled) noexcept;
     void syncGridModesUnlocked() noexcept;
@@ -92,6 +102,7 @@ private:
     VtParser m_parser {};
     ReplyRing m_reply_ring;
     std::pmr::string m_title;
+    std::pmr::string m_working_directory;
     Rgb m_default_foreground {};
     Rgb m_default_background {};
     char32_t m_last_printed = U' ';

@@ -19,6 +19,7 @@ using lcf::vterm::config::k_default_max_scrollback_lines;
 using lcf::vterm::config::k_default_scrollback_cell_capacity;
 using lcf::vterm::config::k_default_reply_buffer_bytes;
 using lcf::vterm::config::k_default_title_max_bytes;
+using lcf::vterm::config::k_default_working_directory_max_bytes;
 using lcf::vterm::config::k_default_foreground;
 using lcf::vterm::config::k_default_background;
 } // namespace config

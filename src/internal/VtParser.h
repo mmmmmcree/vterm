@@ -47,7 +47,7 @@ struct VtSink
 
 class VtParser
 {
-    static constexpr std::size_t k_max_osc_bytes = 512u;
+    static constexpr std::size_t k_max_osc_bytes = 2048u;
     enum class State : std::uint8_t
     {
         eGround = 0,

@@ -25,8 +25,9 @@ StorageRequirements virtual_terminal_storage_requirements(const VirtualTerminalO
         vterm::details::ScreenGrid::storage_requirements(
             options.getEffectiveMaxSize(), options.getMaxScrollbackLines(), options.getScrollbackCellCapacity()) +
         vterm::details::ReplyRing::storage_requirements(options.getReplyBufferBytes()) +
-        container_overhead(1u) +
-        storage_requirements_of<char>(config::k_default_title_max_bytes + vterm::details::k_title_storage_slack);
+        container_overhead(2u) +
+        storage_requirements_of<char>(config::k_default_title_max_bytes + vterm::details::k_title_storage_slack) +
+        storage_requirements_of<char>(config::k_default_working_directory_max_bytes + vterm::details::k_title_storage_slack);
 }
 
 } // namespace details
@@ -45,6 +46,12 @@ std::error_code VirtualTerminal::resize(TerminalSize size) noexcept
 {
     if (not m_impl_uh) { return make_error_code(errc::invalid_argument); }
     return m_impl_uh->resize(size);
+}
+
+std::error_code VirtualTerminal::resizeAndFeed(TerminalSize size, std::string_view utf8_vt_bytes) noexcept
+{
+    if (not m_impl_uh) { return make_error_code(errc::invalid_argument); }
+    return m_impl_uh->resizeAndFeed(size, utf8_vt_bytes);
 }
 
 void VirtualTerminal::reset() noexcept
@@ -108,6 +115,12 @@ TerminalSnapshot VirtualTerminal::getSnapshot() const noexcept
 {
     if (not m_impl_uh) { return {}; }
     return m_impl_uh->getSnapshot();
+}
+
+std::string VirtualTerminal::copyWorkingDirectory() const
+{
+    if (not m_impl_uh) { return {}; }
+    return m_impl_uh->copyWorkingDirectory();
 }
 
 ScreenBufferCapacity VirtualTerminal::getScreenBufferCapacity() const noexcept

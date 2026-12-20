@@ -20,21 +20,23 @@ ScreenGrid::ScreenGrid(
     TerminalSize initial_size,
     TerminalSize max_size,
     std::size_t max_scrollback_lines,
-    std::size_t scrollback_cells) :
+    std::size_t scrollback_cells,
+    bool reserve_max_size) :
     m_size(initial_size),
     m_max_size(max_size),
     m_cells {{std::pmr::vector<Cell>(std::addressof(resource)), std::pmr::vector<Cell>(std::addressof(resource))}},
     m_wrapped {{std::pmr::vector<std::uint8_t>(std::addressof(resource)), std::pmr::vector<std::uint8_t>(std::addressof(resource))}},
-    m_scrollback(resource, max_scrollback_lines, scrollback_cells)
+    m_scrollback(resource, max_scrollback_lines, scrollback_cells),
+    m_reserve_max_size(reserve_max_size)
 {
-    const std::size_t max_cells = static_cast<std::size_t>(max_size.getCols()) * max_size.getRows();
     const std::size_t cur_cells = static_cast<std::size_t>(initial_size.getCols()) * initial_size.getRows();
-    for (std::size_t s = 0u; s < m_cells.size(); ++s) {
-        m_cells[s].reserve(max_cells);
-        m_wrapped[s].reserve(max_size.getRows());
-        m_cells[s].assign(cur_cells, Cell {});
-        m_wrapped[s].assign(initial_size.getRows(), 0u);
+    if (m_reserve_max_size) {
+        const std::size_t max_cells = static_cast<std::size_t>(max_size.getCols()) * max_size.getRows();
+        m_cells[k_primary_screen].reserve(max_cells);
+        m_wrapped[k_primary_screen].reserve(max_size.getRows());
     }
+    m_cells[k_primary_screen].assign(cur_cells, Cell {});
+    m_wrapped[k_primary_screen].assign(initial_size.getRows(), 0u);
     m_scroll_top = 0u;
     m_scroll_bottom = static_cast<std::uint16_t>(initial_size.getRows() - 1u);
 }
@@ -44,9 +46,12 @@ std::error_code ScreenGrid::resize(TerminalSize new_size) noexcept
     if (new_size.isEmpty()) { return make_error_code(errc::invalid_argument); }
     if (new_size == m_size) { return {}; }
 
+    std::size_t screen_count = 1u;
+    if (m_active_screen == k_alt_screen) { screen_count = m_cells.size(); }
+
     const std::size_t needed_cells = static_cast<std::size_t>(new_size.getCols()) * new_size.getRows();
     try {
-        for (std::size_t s = 0u; s < m_cells.size(); ++s) {
+        for (std::size_t s = 0u; s < screen_count; ++s) {
             if (needed_cells > m_cells[s].capacity()) { m_cells[s].reserve(needed_cells); }
             if (new_size.getRows() > m_wrapped[s].capacity()) { m_wrapped[s].reserve(new_size.getRows()); }
         }
@@ -60,7 +65,7 @@ std::error_code ScreenGrid::resize(TerminalSize new_size) noexcept
         pushed = this->pushOverflowToScrollback(new_size.getRows());
     }
 
-    for (std::size_t s = 0u; s < m_cells.size(); ++s) {
+    for (std::size_t s = 0u; s < screen_count; ++s) {
         this->resizeBuffer(m_cells[s], m_wrapped[s], old_size, new_size);
     }
 
@@ -142,8 +147,8 @@ void ScreenGrid::putCodepoint(char32_t codepoint, int width) noexcept
     std::span<Cell> row = this->rowSpan(m_cursor_row);
     if (wide) {
         this->clearWideOverlap(m_cursor_row, static_cast<std::uint16_t>(m_cursor_col + 1u));
-        row[m_cursor_col] = Cell {.m_codepoint = codepoint, .m_style = m_style, .m_width_kind = CellWidthKind::eWideLead};
-        row[m_cursor_col + 1u] = Cell {.m_codepoint = U' ', .m_style = m_style, .m_width_kind = CellWidthKind::eWideTrail};
+        row[m_cursor_col] = Cell {codepoint, m_style, CellWidthKind::eWideLead};
+        row[m_cursor_col + 1u] = Cell {U' ', m_style, CellWidthKind::eWideTrail};
         if (m_cursor_col + 2u >= cols) {
             m_cursor_col = static_cast<std::uint16_t>(cols - 1u);
             m_pending_wrap = m_auto_wrap;
@@ -153,7 +158,7 @@ void ScreenGrid::putCodepoint(char32_t codepoint, int width) noexcept
         return;
     }
 
-    row[m_cursor_col] = Cell {.m_codepoint = codepoint, .m_style = m_style, .m_width_kind = CellWidthKind::eNormal};
+    row[m_cursor_col] = Cell {codepoint, m_style, CellWidthKind::eNormal};
     if (m_cursor_col + 1u >= cols) {
         m_pending_wrap = m_auto_wrap;
     } else {
@@ -379,16 +384,44 @@ void ScreenGrid::scrollDown(std::uint16_t count) noexcept
     this->scrollRegionDown(m_scroll_top, m_scroll_bottom, count);
 }
 
-void ScreenGrid::enterAlternateScreen(bool save_cursor_first) noexcept
+bool ScreenGrid::enterAlternateScreen(bool save_cursor_first) noexcept
 {
-    if (save_cursor_first and m_active_screen == k_primary_screen) { this->saveCursor(); }
-    if (m_active_screen == k_alt_screen) { return; }
+    if (m_active_screen == k_alt_screen) { return true; }
+    const std::size_t cur_cells = static_cast<std::size_t>(m_size.getCols()) * m_size.getRows();
+    const std::size_t cur_rows = m_size.getRows();
+    const bool alt_empty = m_cells[k_alt_screen].empty();
+    const bool alt_wrong_size = (m_cells[k_alt_screen].size() != cur_cells or m_wrapped[k_alt_screen].size() != cur_rows);
+    if (alt_empty or alt_wrong_size) {
+        std::size_t reserve_cells = cur_cells;
+        std::size_t reserve_rows = cur_rows;
+        if (m_reserve_max_size) {
+            reserve_cells = std::max(cur_cells, static_cast<std::size_t>(m_max_size.getCols()) * m_max_size.getRows());
+            reserve_rows = std::max(cur_rows, static_cast<std::size_t>(m_max_size.getRows()));
+        }
+        try {
+            if (reserve_cells > m_cells[k_alt_screen].capacity()) { m_cells[k_alt_screen].reserve(reserve_cells); }
+            if (reserve_rows > m_wrapped[k_alt_screen].capacity()) { m_wrapped[k_alt_screen].reserve(reserve_rows); }
+            m_cells[k_alt_screen].assign(cur_cells, Cell {});
+            m_wrapped[k_alt_screen].assign(cur_rows, 0u);
+        } catch (...) {
+            if (alt_empty) {
+                m_cells[k_alt_screen].clear();
+                m_cells[k_alt_screen].shrink_to_fit();
+                m_wrapped[k_alt_screen].clear();
+                m_wrapped[k_alt_screen].shrink_to_fit();
+            }
+            return false;
+        }
+    } else {
+        stdr::fill(m_cells[k_alt_screen], Cell {});
+        stdr::fill(m_wrapped[k_alt_screen], static_cast<std::uint8_t>(0u));
+    }
+    if (save_cursor_first) { this->saveCursor(); }
     m_active_screen = k_alt_screen;
     m_scroll_top = 0u;
     m_scroll_bottom = static_cast<std::uint16_t>(m_size.getRows() - 1u);
     m_pending_wrap = false;
-    stdr::fill(m_cells[k_alt_screen], Cell {});
-    stdr::fill(m_wrapped[k_alt_screen], static_cast<std::uint8_t>(0u));
+    return true;
 }
 
 void ScreenGrid::leaveAlternateScreen(bool restore_cursor_after) noexcept
@@ -446,7 +479,7 @@ void ScreenGrid::copyViewport(
 
 Cell ScreenGrid::blankCell() const noexcept
 {
-    return Cell {.m_codepoint = U' ', .m_style = TextStyle {.m_background = m_style.m_background}, .m_width_kind = CellWidthKind::eNormal};
+    return Cell {U' ', TextStyle {.m_background = m_style.m_background}, CellWidthKind::eNormal};
 }
 
 std::span<Cell> ScreenGrid::rowSpan(std::uint16_t row) noexcept

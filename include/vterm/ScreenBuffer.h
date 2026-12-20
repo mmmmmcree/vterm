@@ -34,7 +34,8 @@ public:
         m_resource_p(std::addressof(resource)),
         m_cells(m_resource_p),
         m_row_wrapped(m_resource_p),
-        m_title(m_resource_p) {}
+        m_title(m_resource_p),
+        m_working_directory(m_resource_p) {}
     ScreenBuffer(const ScreenBuffer &) = delete;
     ScreenBuffer & operator=(const ScreenBuffer &) = delete;
     ScreenBuffer(ScreenBuffer && other) noexcept :
@@ -49,7 +50,8 @@ public:
         m_mouse_mode(std::exchange(other.m_mouse_mode, MouseTrackingMode::eNone)),
         m_cells(std::move(other.m_cells)),
         m_row_wrapped(std::move(other.m_row_wrapped)),
-        m_title(std::move(other.m_title)) {}
+        m_title(std::move(other.m_title)),
+        m_working_directory(std::move(other.m_working_directory)) {}
     LCF_VTERM_API ScreenBuffer & operator=(ScreenBuffer && other) noexcept;
 public:
     LCF_VTERM_API std::error_code reserve(ScreenBufferCapacity capacity) noexcept;
@@ -66,6 +68,7 @@ public:
         m_cells.clear();
         m_row_wrapped.clear();
         m_title.clear();
+        m_working_directory.clear();
     }
 public:
     std::pmr::memory_resource & getMemoryResource() const noexcept { return *m_resource_p; }
@@ -84,6 +87,7 @@ public:
     bool isFocusReportingEnabled() const noexcept { return utils::has_flags(m_modes, TerminalModeFlags::eFocusReporting); }
     bool isMouseTrackingEnabled() const noexcept { return m_mouse_mode != MouseTrackingMode::eNone; }
     std::string_view getTitle() const noexcept { return m_title; }
+    std::string_view getWorkingDirectory() const noexcept { return m_working_directory; }
     LCF_VTERM_API std::error_code extractText(GridPosition start, GridPosition end, std::pmr::string & out) const noexcept;
     std::span<const Cell> getRow(std::size_t row) const noexcept
     {
@@ -107,6 +111,7 @@ private:
     std::pmr::vector<Cell> m_cells;
     std::pmr::vector<std::uint8_t> m_row_wrapped;
     std::pmr::string m_title;
+    std::pmr::string m_working_directory;
 };
 
 } // namespace lcf::vterm

@@ -42,6 +42,8 @@ public:
     }
     constexpr Self & setMemoryResource(std::pmr::memory_resource & resource) noexcept { m_memory_resource_p = std::addressof(resource); return *this; }
     constexpr Self & clearMemoryResource() noexcept { m_memory_resource_p = nullptr; return *this; }
+    // Note: storage_requirements_of<VirtualTerminal>() assumes reserve_max_size == true (monotonic arenas cannot reclaim intermediate resize buffers).
+    constexpr Self & setReserveMaxSize(bool reserve) noexcept { m_reserve_max_size = reserve; return *this; }
 public:
     constexpr TerminalSize getSize() const noexcept { return m_size; }
     constexpr TerminalSize getMaxSize() const noexcept { return m_max_size; }
@@ -56,6 +58,7 @@ public:
             .m_max_cols = max_sz.getCols(),
             .m_max_rows = max_sz.getRows(),
             .m_max_title_bytes = config::k_default_title_max_bytes,
+            .m_max_working_directory_bytes = config::k_default_working_directory_max_bytes,
         };
     }
     constexpr std::size_t getMaxScrollbackLines() const noexcept { return m_max_scrollback_lines; }
@@ -73,6 +76,7 @@ public:
         if (m_memory_resource_p) { return *m_memory_resource_p; }
         return *std::pmr::get_default_resource();
     }
+    constexpr bool shouldReserveMaxSize() const noexcept { return m_reserve_max_size; }
 private:
     TerminalSize m_size {.m_cols = config::k_default_cols, .m_rows = config::k_default_rows};
     TerminalSize m_max_size {.m_cols = config::k_default_max_cols, .m_rows = config::k_default_max_rows};
@@ -83,6 +87,7 @@ private:
     Rgb m_default_background = config::k_default_background;
     std::array<utils::AnyWakeableRef, k_wake_target_count> m_wake_targets {};
     std::pmr::memory_resource * m_memory_resource_p = nullptr;
+    bool m_reserve_max_size = true;
 };
 
 } // namespace lcf::vterm

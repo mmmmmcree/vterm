@@ -28,9 +28,11 @@ public:
             utils::storage_requirements_of<Cell>(cell_capacity);
     }
 public:
-    ScrollbackRing(std::pmr::memory_resource & resource, std::size_t max_lines, std::size_t cell_capacity) :
-        m_rows(max_lines, RowSlot {}, std::addressof(resource)),
-        m_cells(cell_capacity, Cell {}, std::addressof(resource)) {}
+    ScrollbackRing(std::pmr::memory_resource & resource, std::size_t max_lines, std::size_t cell_capacity) noexcept :
+        m_rows(std::addressof(resource)),
+        m_cells(std::addressof(resource)),
+        m_max_lines(max_lines),
+        m_cell_capacity(cell_capacity) {}
 public:
     void pushRow(std::span<const Cell> row_cells, bool wrapped) noexcept;
     bool popNewestRow(std::span<Cell> dest, bool & wrapped) noexcept;
@@ -38,11 +40,14 @@ public:
     void clear() noexcept;
     std::size_t size() const noexcept { return m_row_count; }
 private:
+    bool ensureAllocated() noexcept;
     void evictOldestRow() noexcept;
     std::size_t reserveCells(std::size_t count, std::size_t & reserved_out) noexcept;
 private:
     std::pmr::vector<RowSlot> m_rows;
     std::pmr::vector<Cell> m_cells;
+    std::size_t m_max_lines = 0;
+    std::size_t m_cell_capacity = 0;
     std::size_t m_row_head = 0;
     std::size_t m_row_count = 0;
     std::size_t m_cell_head = 0;

@@ -13,6 +13,7 @@
 #include <format>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace lcf::vterm::details {
@@ -146,14 +147,87 @@ void apply_sgr_sequence(TextStyle & style, const CsiSequence & seq) noexcept
     }
 }
 
+constexpr char ascii_to_lower(char ch) noexcept
+{
+    if (ch >= 'A' and ch <= 'Z') { return static_cast<char>(ch - 'A' + 'a'); }
+    return ch;
+}
+
+constexpr bool is_ascii_alpha(char ch) noexcept
+{
+    return (ch >= 'a' and ch <= 'z') or (ch >= 'A' and ch <= 'Z');
+}
+
+constexpr int hex_digit_value(char ch) noexcept
+{
+    if (ch >= '0' and ch <= '9') { return static_cast<int>(ch - '0'); }
+    if (ch >= 'a' and ch <= 'f') { return 10 + static_cast<int>(ch - 'a'); }
+    if (ch >= 'A' and ch <= 'F') { return 10 + static_cast<int>(ch - 'A'); }
+    return -1;
+}
+
+constexpr std::string_view k_file_scheme = "file://";
+
+constexpr bool starts_with_file_scheme_icase(std::string_view value) noexcept
+{
+    if (value.size() < k_file_scheme.size()) { return false; }
+    for (std::size_t i = 0u; i < k_file_scheme.size(); ++i) {
+        if (ascii_to_lower(value[i]) != k_file_scheme[i]) { return false; }
+    }
+    return true;
+}
+
+std::optional<std::string_view> parse_osc7_working_directory(
+    std::string_view value, std::array<char, config::k_default_working_directory_max_bytes> & out_buf) noexcept
+{
+    if (not starts_with_file_scheme_icase(value)) { return std::nullopt; }
+    const std::size_t slash_pos = value.find('/', k_file_scheme.size());
+    if (slash_pos == std::string_view::npos) { return std::nullopt; }
+
+    const std::string_view raw_path = value.substr(slash_pos);
+    std::size_t out_len = 0u;
+    for (std::size_t i = 0u; i < raw_path.size() and out_len < out_buf.size(); ++i) {
+        if (raw_path[i] == '%') {
+            if (i + 2u >= raw_path.size()) { return std::nullopt; }
+            const int hi = hex_digit_value(raw_path[i + 1u]);
+            const int lo = hex_digit_value(raw_path[i + 2u]);
+            if (hi < 0 or lo < 0) { return std::nullopt; }
+            const unsigned char decoded = static_cast<unsigned char>((hi << 4) | lo);
+            if (decoded == 0u) { return std::nullopt; }
+            out_buf[out_len++] = static_cast<char>(decoded);
+            i += 2u;
+            continue;
+        }
+        if (raw_path[i] == '\0') { return std::nullopt; }
+        out_buf[out_len++] = raw_path[i];
+    }
+
+    std::string_view result {out_buf.data(), out_len};
+    if (result.size() >= 3u
+        and result[0] == '/'
+        and is_ascii_alpha(result[1])
+        and result[2] == ':'
+        and (result.size() == 3u or result[3] == '/')) {
+        result.remove_prefix(1u);
+    }
+    return result;
+}
+
 } // namespace
 
 VirtualTerminalImpl::VirtualTerminalImpl(std::pmr::memory_resource & resource, const VirtualTerminalOptions & options) :
     m_instance_id(g_next_vterm_id.fetch_add(1u, std::memory_order_relaxed)),
     m_resource(resource),
-    m_grid(resource, options.getSize(), options.getEffectiveMaxSize(), options.getMaxScrollbackLines(), options.getScrollbackCellCapacity()),
+    m_grid(
+        resource,
+        options.getSize(),
+        options.getEffectiveMaxSize(),
+        options.getMaxScrollbackLines(),
+        options.getScrollbackCellCapacity(),
+        options.shouldReserveMaxSize()),
     m_reply_ring(resource, options.getReplyBufferBytes()),
     m_title(std::addressof(resource)),
+    m_working_directory(std::addressof(resource)),
     m_default_foreground(options.getDefaultForeground()),
     m_default_background(options.getDefaultBackground()),
     m_wake_targets {
@@ -163,43 +237,47 @@ VirtualTerminalImpl::VirtualTerminalImpl(std::pmr::memory_resource & resource, c
     }
 {
     m_title.reserve(config::k_default_title_max_bytes);
+    m_working_directory.reserve(config::k_default_working_directory_max_bytes);
+}
+
+VirtualTerminalImpl::FeedWakeFlags VirtualTerminalImpl::feedUnlocked(std::string_view utf8_vt_bytes) noexcept
+{
+    FeedWakeFlags flags {};
+    m_batch_bell = false;
+    m_batch_reply = false;
+    m_batch_mutated = false;
+
+    m_parser.feed(utf8_vt_bytes, *this);
+
+    if (utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput)) {
+        m_sync_dirty = m_sync_dirty or m_batch_mutated;
+        m_sync_bytes += utf8_vt_bytes.size();
+        if (m_sync_bytes >= k_max_sync_bytes) {
+            this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
+            m_sync_bytes = 0u;
+        }
+    }
+    if (not utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput) and (m_batch_mutated or m_sync_dirty)) {
+        m_sync_dirty = false;
+        m_revision.fetch_add(1u, std::memory_order_acq_rel);
+        flags.m_screen = true;
+    }
+    flags.m_reply = m_batch_reply and m_reply_ring.size() > 0u;
+    flags.m_bell = m_batch_bell;
+    return flags;
 }
 
 void VirtualTerminalImpl::feed(std::string_view utf8_vt_bytes) noexcept
 {
     if (utf8_vt_bytes.empty()) { return; }
-    bool notify_screen = false;
-    bool notify_reply = false;
-    bool notify_bell = false;
-
+    FeedWakeFlags flags {};
     {
         std::scoped_lock lock {m_mutex};
-        m_batch_bell = false;
-        m_batch_reply = false;
-        m_batch_mutated = false;
-
-        m_parser.feed(utf8_vt_bytes, *this);
-
-        if (utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput)) {
-            m_sync_dirty = m_sync_dirty or m_batch_mutated;
-            m_sync_bytes += utf8_vt_bytes.size();
-            if (m_sync_bytes >= k_max_sync_bytes) {
-                this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
-                m_sync_bytes = 0u;
-            }
-        }
-        if (not utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput) and (m_batch_mutated or m_sync_dirty)) {
-            m_sync_dirty = false;
-            m_revision.fetch_add(1u, std::memory_order_acq_rel);
-            notify_screen = true;
-        }
-        notify_reply = m_batch_reply and m_reply_ring.size() > 0u;
-        notify_bell = m_batch_bell;
+        flags = this->feedUnlocked(utf8_vt_bytes);
     }
-
-    if (notify_reply) { this->notifyWakeTarget<WakeTargetKind::eReply>(); }
-    if (notify_screen) { this->notifyWakeTarget<WakeTargetKind::eScreen>(); }
-    if (notify_bell) { this->notifyWakeTarget<WakeTargetKind::eBell>(); }
+    if (flags.m_reply) { this->notifyWakeTarget<WakeTargetKind::eReply>(); }
+    if (flags.m_screen) { this->notifyWakeTarget<WakeTargetKind::eScreen>(); }
+    if (flags.m_bell) { this->notifyWakeTarget<WakeTargetKind::eBell>(); }
 }
 
 std::error_code VirtualTerminalImpl::resize(TerminalSize size) noexcept
@@ -213,6 +291,27 @@ std::error_code VirtualTerminalImpl::resize(TerminalSize size) noexcept
         m_revision.fetch_add(1u, std::memory_order_acq_rel);
     }
     this->notifyWakeTarget<WakeTargetKind::eScreen>();
+    return {};
+}
+
+std::error_code VirtualTerminalImpl::resizeAndFeed(TerminalSize size, std::string_view utf8_vt_bytes) noexcept
+{
+    FeedWakeFlags flags {};
+    {
+        std::scoped_lock lock {m_mutex};
+        if (const std::error_code ec = m_grid.resize(size)) { return ec; }
+        this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
+        m_sync_dirty = false;
+        m_sync_bytes = 0u;
+        if (not utf8_vt_bytes.empty()) { flags = this->feedUnlocked(utf8_vt_bytes); }
+        if (not flags.m_screen) {
+            m_revision.fetch_add(1u, std::memory_order_acq_rel);
+            flags.m_screen = true;
+        }
+    }
+    if (flags.m_reply) { this->notifyWakeTarget<WakeTargetKind::eReply>(); }
+    if (flags.m_screen) { this->notifyWakeTarget<WakeTargetKind::eScreen>(); }
+    if (flags.m_bell) { this->notifyWakeTarget<WakeTargetKind::eBell>(); }
     return {};
 }
 
@@ -326,6 +425,12 @@ TerminalSnapshot VirtualTerminalImpl::getSnapshot() const noexcept
     };
 }
 
+std::string VirtualTerminalImpl::copyWorkingDirectory() const
+{
+    std::shared_lock lock {m_mutex};
+    return std::string {m_working_directory};
+}
+
 ScreenBufferCapacity VirtualTerminalImpl::getScreenBufferCapacity() const noexcept
 {
     std::shared_lock lock {m_mutex};
@@ -334,6 +439,7 @@ ScreenBufferCapacity VirtualTerminalImpl::getScreenBufferCapacity() const noexce
         .m_max_cols = max_size.getCols(),
         .m_max_rows = max_size.getRows(),
         .m_max_title_bytes = config::k_default_title_max_bytes,
+        .m_max_working_directory_bytes = config::k_default_working_directory_max_bytes,
     };
 }
 
@@ -355,6 +461,7 @@ std::expected<ReadStatus, std::error_code> VirtualTerminalImpl::readScreen(Scree
         std::size_t actual_offset = 0u;
         m_grid.copyViewport(clamped_offset, target.m_cells, target.m_row_wrapped, actual_offset);
         target.m_title.assign(m_title);
+        target.m_working_directory.assign(m_working_directory);
         target.m_size = m_grid.getSize();
         target.m_cursor = m_grid.getCursor();
         target.m_scrollback_count = m_grid.getScrollbackCount();
@@ -495,6 +602,33 @@ void VirtualTerminalImpl::onOsc(std::string_view payload) noexcept
         m_batch_mutated = true;
         return;
     }
+    if (code == "7") {
+        std::array<char, config::k_default_working_directory_max_bytes> decoded_buf {};
+        const auto parsed = parse_osc7_working_directory(value, decoded_buf);
+        if (parsed.has_value() and *parsed != m_working_directory) {
+            try {
+                m_working_directory.assign(*parsed);
+                m_batch_mutated = true;
+            } catch (...) {}
+        }
+        return;
+    }
+    if (code == "9") {
+        if (not value.starts_with("9;")) { return; }
+        std::string_view cwd = value.substr(2u);
+        if (cwd.size() >= 2u and cwd.front() == '"' and cwd.back() == '"') {
+            cwd = cwd.substr(1u, cwd.size() - 2u);
+        }
+        cwd = cwd.substr(0u, config::k_default_working_directory_max_bytes);
+        if (cwd.find('\0') != std::string_view::npos) { return; }
+        if (cwd != m_working_directory) {
+            try {
+                m_working_directory.assign(cwd);
+                m_batch_mutated = true;
+            } catch (...) {}
+        }
+        return;
+    }
     if (code == "10" and value == "?") { this->queueOscColorReply(10u, m_default_foreground); return; }
     if (code == "11" and value == "?") { this->queueOscColorReply(11u, m_default_background); }
 }
@@ -505,6 +639,7 @@ void VirtualTerminalImpl::resetStateUnlocked(bool reset_parser) noexcept
     if (reset_parser) { m_parser.reset(); }
     m_reply_ring.clear();
     m_title.clear();
+    m_working_directory.clear();
     m_last_printed = U' ';
     m_modes = k_default_modes;
     m_mouse_mode = MouseTrackingMode::eNone;
@@ -568,16 +703,28 @@ void VirtualTerminalImpl::handleDecPrivateMode(std::uint16_t mode, bool enabled)
         } break;
         case 47u:
         case 1047u: {
-            if (enabled) { m_grid.enterAlternateScreen(false); }
-            else { m_grid.leaveAlternateScreen(false); }
-            this->setModeFlagUnlocked(TerminalModeFlags::eAlternateScreen, m_grid.isAlternateScreen());
-            m_batch_mutated = true;
+            if (enabled) {
+                if (m_grid.enterAlternateScreen(false)) {
+                    this->setModeFlagUnlocked(TerminalModeFlags::eAlternateScreen, true);
+                    m_batch_mutated = true;
+                }
+            } else {
+                m_grid.leaveAlternateScreen(false);
+                this->setModeFlagUnlocked(TerminalModeFlags::eAlternateScreen, false);
+                m_batch_mutated = true;
+            }
         } break;
         case 1049u: {
-            if (enabled) { m_grid.enterAlternateScreen(true); }
-            else { m_grid.leaveAlternateScreen(true); }
-            this->syncGridModesUnlocked();
-            m_batch_mutated = true;
+            if (enabled) {
+                if (m_grid.enterAlternateScreen(true)) {
+                    this->syncGridModesUnlocked();
+                    m_batch_mutated = true;
+                }
+            } else {
+                m_grid.leaveAlternateScreen(true);
+                this->syncGridModesUnlocked();
+                m_batch_mutated = true;
+            }
         } break;
         case 9u: { if (assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eX10, enabled)) { m_batch_mutated = true; } } break;
         case 1000u: { if (assign_mouse_mode(m_mouse_mode, MouseTrackingMode::eNormal, enabled)) { m_batch_mutated = true; } } break;

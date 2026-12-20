@@ -28,10 +28,12 @@ ScreenBuffer & ScreenBuffer::operator=(ScreenBuffer && other) noexcept
     std::destroy_at(std::addressof(m_cells));
     std::destroy_at(std::addressof(m_row_wrapped));
     std::destroy_at(std::addressof(m_title));
+    std::destroy_at(std::addressof(m_working_directory));
     m_resource_p = other.m_resource_p;
     std::construct_at(std::addressof(m_cells), std::move(other.m_cells));
     std::construct_at(std::addressof(m_row_wrapped), std::move(other.m_row_wrapped));
     std::construct_at(std::addressof(m_title), std::move(other.m_title));
+    std::construct_at(std::addressof(m_working_directory), std::move(other.m_working_directory));
     return *this;
 }
 
@@ -43,6 +45,7 @@ std::error_code ScreenBuffer::reserve(ScreenBufferCapacity capacity) noexcept
         m_cells.reserve(max_cells);
         m_row_wrapped.reserve(capacity.getMaxRows());
         m_title.reserve(capacity.getMaxTitleBytes());
+        m_working_directory.reserve(capacity.getMaxWorkingDirectoryBytes());
     } catch (...) {
         return make_error_code(errc::allocation_failed);
     }
@@ -70,13 +73,13 @@ std::error_code ScreenBuffer::extractText(GridPosition start, GridPosition end, 
 
             std::size_t line_end = static_cast<std::size_t>(c1) + 1u;
             if (row < last_row and not this->isRowWrapped(row)) {
-                while (line_end > c0 and cells[line_end - 1u].m_codepoint == U' ' and not cells[line_end - 1u].isWideTrail()) {
+                while (line_end > c0 and cells[line_end - 1u].getCodepoint() == U' ' and not cells[line_end - 1u].isWideTrail()) {
                     --line_end;
                 }
             }
             for (std::size_t col = c0; col < line_end; ++col) {
                 if (cells[col].isWideTrail()) { continue; }
-                details::append_utf8(out, cells[col].m_codepoint);
+                details::append_utf8(out, cells[col].getCodepoint());
             }
             if (row < last_row and not this->isRowWrapped(row)) { out.push_back('\n'); }
         }
@@ -93,9 +96,11 @@ StorageRequirements screen_buffer_storage_requirements(ScreenBufferCapacity capa
 {
     if (capacity.getMaxCols() == 0u or capacity.getMaxRows() == 0u) { return {}; }
     const std::size_t max_cells = static_cast<std::size_t>(capacity.getMaxCols()) * capacity.getMaxRows();
-    return container_overhead(3u) + storage_requirements_of<Cell>(max_cells) +
+    return container_overhead(4u) + storage_requirements_of<Cell>(max_cells) +
         storage_requirements_of<std::uint8_t>(capacity.getMaxRows()) +
         storage_requirements_of<char>(capacity.getMaxTitleBytes()) +
+        storage_requirements_of<char>(vterm::details::k_title_storage_slack) +
+        storage_requirements_of<char>(capacity.getMaxWorkingDirectoryBytes()) +
         storage_requirements_of<char>(vterm::details::k_title_storage_slack);
 }
 

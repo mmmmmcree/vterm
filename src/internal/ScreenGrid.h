@@ -44,7 +44,8 @@ public:
         TerminalSize initial_size,
         TerminalSize max_size,
         std::size_t max_scrollback_lines,
-        std::size_t scrollback_cells);
+        std::size_t scrollback_cells,
+        bool reserve_max_size = true);
 public:
     std::error_code resize(TerminalSize new_size) noexcept;
     void reset() noexcept;
@@ -69,7 +70,7 @@ public:
     void deleteChars(std::uint16_t count) noexcept;
     void scrollUp(std::uint16_t count) noexcept;
     void scrollDown(std::uint16_t count) noexcept;
-    void enterAlternateScreen(bool save_cursor_first) noexcept;
+    bool enterAlternateScreen(bool save_cursor_first) noexcept;
     void leaveAlternateScreen(bool restore_cursor_after) noexcept;
     TextStyle & activeStyle() noexcept { return m_style; }
     void setAutoWrap(bool enabled) noexcept { m_auto_wrap = enabled; if (not enabled) { m_pending_wrap = false; } }
@@ -141,6 +142,7 @@ private:
     bool m_origin_mode = false;
     bool m_pending_wrap = false;
     bool m_dec_graphics = false;
+    bool m_reserve_max_size = true;
 };
 
 } // namespace lcf::vterm::details

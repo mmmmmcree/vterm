@@ -53,6 +53,7 @@ public:
 public:
     LCF_VTERM_API void feed(std::string_view utf8_vt_bytes) noexcept;
     LCF_VTERM_API std::error_code resize(TerminalSize size) noexcept;
+    LCF_VTERM_API std::error_code resizeAndFeed(TerminalSize size, std::string_view utf8_vt_bytes) noexcept;
     LCF_VTERM_API void reset() noexcept;
     LCF_VTERM_API void clearScrollback() noexcept;
     LCF_VTERM_API void flushSynchronizedOutput() noexcept;
@@ -63,6 +64,7 @@ public:
     LCF_VTERM_API EncodedInput encodeMouse(MouseEvent event) const noexcept;
     LCF_VTERM_API EncodedInput encodeFocus(bool focused) const noexcept;
     LCF_VTERM_API TerminalSnapshot getSnapshot() const noexcept;
+    LCF_VTERM_API std::string copyWorkingDirectory() const;
     LCF_VTERM_API ScreenBufferCapacity getScreenBufferCapacity() const noexcept;
     LCF_VTERM_API std::expected<ReadStatus, std::error_code> readScreen(ScreenBuffer & target, std::size_t scroll_offset = 0u) const noexcept;
 private:

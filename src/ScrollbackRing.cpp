@@ -20,7 +20,7 @@ std::size_t trimmed_cell_count(std::span<const Cell> cells) noexcept
 
 void ScrollbackRing::pushRow(std::span<const Cell> row_cells, bool wrapped) noexcept
 {
-    if (m_rows.empty()) { return; }
+    if (not this->ensureAllocated()) { return; }
 
     std::size_t count = trimmed_cell_count(row_cells);
     if (count > m_cells.size()) { count = m_cells.size(); }
@@ -89,6 +89,23 @@ void ScrollbackRing::clear() noexcept
     m_cell_head = 0u;
     m_cell_tail = 0u;
     m_cell_used = 0u;
+}
+
+bool ScrollbackRing::ensureAllocated() noexcept
+{
+    if (m_max_lines == 0u) { return false; }
+    if (not m_rows.empty()) { return true; }
+    try {
+        m_rows.assign(m_max_lines, RowSlot {});
+        if (m_cell_capacity > 0u) { m_cells.assign(m_cell_capacity, Cell {}); }
+        return true;
+    } catch (...) {
+        m_rows.clear();
+        m_rows.shrink_to_fit();
+        m_cells.clear();
+        m_cells.shrink_to_fit();
+        return false;
+    }
 }
 
 void ScrollbackRing::evictOldestRow() noexcept

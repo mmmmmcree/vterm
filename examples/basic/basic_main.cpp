@@ -44,6 +44,7 @@ int main()
     // Demonstrate synchronized frame output, TrueColor SGR, cursor positioning, wide CJK, and DSR query.
     term.feed("\x1B[?2026h");
     term.feed("\x1B]2;lcf::vterm demo\x07");
+    term.feed("\x1B]7;file://localhost/workspace/lcf\x07");
     term.feed("\x1B[1;1H\x1B[1;38;2;80;200;255mlcf::vterm\x1B[0m headless VT500 emulator");
     term.feed("\x1B[2;1H中文宽字符与盒绘制: ╭──╮");
     term.feed("\x1B[3;5H\x1B[6n");
@@ -59,8 +60,8 @@ int main()
     const vt::TerminalSnapshot snap = term.getSnapshot();
     const vt::GridPosition cursor_pos = snap.getCursor().getPosition();
     std::cout << std::format(
-        "Title: \"{}\" | Size: {}x{} | Cursor: ({},{}) | Screen wakes: {} | Reply wakes: {}\n",
-        screen.getTitle(), snap.getSize().getCols(), snap.getSize().getRows(), cursor_pos.getRow(), cursor_pos.getCol(),
+        "Title: \"{}\" | CWD: \"{}\" | Size: {}x{} | Cursor: ({},{}) | Screen wakes: {} | Reply wakes: {}\n",
+        screen.getTitle(), screen.getWorkingDirectory(), snap.getSize().getCols(), snap.getSize().getRows(), cursor_pos.getRow(), cursor_pos.getCol(),
         screen_wakes.m_count.load(std::memory_order_relaxed), reply_wakes.m_count.load(std::memory_order_relaxed));
     std::pmr::string extracted;
     (void)screen.extractText({0u, 0u}, {2u, 59u}, extracted);

@@ -56,10 +56,10 @@ static_assert(ranges_are_sorted(k_wide_ranges));
 static_assert(ranges_are_sorted(k_zero_width_ranges));
 
 template <std::size_t N>
-constexpr bool in_sorted_ranges(const std::array<CodepointRange, N> & ranges, char32_t cp) noexcept
+constexpr bool in_sorted_ranges(const std::array<CodepointRange, N> & ranges, char32_t codepoint) noexcept
 {
-    const auto it = std::ranges::lower_bound(ranges, cp, {}, &CodepointRange::m_last);
-    return it != ranges.end() and cp >= it->m_first;
+    const auto it = std::ranges::lower_bound(ranges, codepoint, {}, &CodepointRange::m_last);
+    return it != ranges.end() and codepoint >= it->m_first;
 }
 
 constexpr std::array<char32_t, 32> k_dec_special_graphics {{
@@ -92,39 +92,39 @@ std::optional<char32_t> Utf8StreamDecoder::push(unsigned char byte) noexcept
     if (m_remaining > 0u) { return std::nullopt; }
 
     const char32_t out = m_codepoint;
-    const char32_t min_cp = m_min_codepoint;
+    const char32_t min_codepoint = m_min_codepoint;
     this->reset();
-    if (out < min_cp or out > 0x10FFFFu or (out >= 0xD800u and out <= 0xDFFFu)) { return k_replacement_char; }
+    if (out < min_codepoint or out > 0x10FFFFu or (out >= 0xD800u and out <= 0xDFFFu)) { return k_replacement_char; }
     return out;
 }
 
-Utf8Encoded encode_utf8(char32_t cp) noexcept
+Utf8Encoded encode_utf8(char32_t codepoint) noexcept
 {
     Utf8Encoded out {};
-    if (cp <= 0x7Fu) {
-        out.m_bytes[0] = static_cast<char>(cp);
+    if (codepoint <= 0x7Fu) {
+        out.m_bytes[0] = static_cast<char>(codepoint);
         out.m_length = 1u;
         return out;
     }
-    if (cp <= 0x7FFu) {
-        out.m_bytes[0] = static_cast<char>(0xC0u | (cp >> 6u));
-        out.m_bytes[1] = static_cast<char>(0x80u | (cp & 0x3Fu));
+    if (codepoint <= 0x7FFu) {
+        out.m_bytes[0] = static_cast<char>(0xC0u | (codepoint >> 6u));
+        out.m_bytes[1] = static_cast<char>(0x80u | (codepoint & 0x3Fu));
         out.m_length = 2u;
         return out;
     }
-    if (cp <= 0xFFFFu) {
-        if (cp >= 0xD800u and cp <= 0xDFFFu) { cp = k_replacement_char; }
-        out.m_bytes[0] = static_cast<char>(0xE0u | (cp >> 12u));
-        out.m_bytes[1] = static_cast<char>(0x80u | ((cp >> 6u) & 0x3Fu));
-        out.m_bytes[2] = static_cast<char>(0x80u | (cp & 0x3Fu));
+    if (codepoint <= 0xFFFFu) {
+        if (codepoint >= 0xD800u and codepoint <= 0xDFFFu) { codepoint = k_replacement_char; }
+        out.m_bytes[0] = static_cast<char>(0xE0u | (codepoint >> 12u));
+        out.m_bytes[1] = static_cast<char>(0x80u | ((codepoint >> 6u) & 0x3Fu));
+        out.m_bytes[2] = static_cast<char>(0x80u | (codepoint & 0x3Fu));
         out.m_length = 3u;
         return out;
     }
-    if (cp <= 0x10FFFFu) {
-        out.m_bytes[0] = static_cast<char>(0xF0u | (cp >> 18u));
-        out.m_bytes[1] = static_cast<char>(0x80u | ((cp >> 12u) & 0x3Fu));
-        out.m_bytes[2] = static_cast<char>(0x80u | ((cp >> 6u) & 0x3Fu));
-        out.m_bytes[3] = static_cast<char>(0x80u | (cp & 0x3Fu));
+    if (codepoint <= 0x10FFFFu) {
+        out.m_bytes[0] = static_cast<char>(0xF0u | (codepoint >> 18u));
+        out.m_bytes[1] = static_cast<char>(0x80u | ((codepoint >> 12u) & 0x3Fu));
+        out.m_bytes[2] = static_cast<char>(0x80u | ((codepoint >> 6u) & 0x3Fu));
+        out.m_bytes[3] = static_cast<char>(0x80u | (codepoint & 0x3Fu));
         out.m_length = 4u;
         return out;
     }
@@ -137,19 +137,19 @@ void append_utf8(std::pmr::string & out, char32_t codepoint)
     out.append(encoded.view());
 }
 
-int codepoint_display_width(char32_t cp) noexcept
+int codepoint_display_width(char32_t codepoint) noexcept
 {
-    if (cp == 0u or cp < 0x20u or (cp >= 0x7Fu and cp < 0xA0u)) { return 0; }
-    if (cp < 0x0300u) { return 1; }
-    if (in_sorted_ranges(k_zero_width_ranges, cp)) { return 0; }
-    if (in_sorted_ranges(k_wide_ranges, cp)) { return 2; }
+    if (codepoint < 0x20u or (codepoint >= 0x7Fu and codepoint < 0xA0u)) { return 0; }
+    if (codepoint < 0x0300u) { return 1; }
+    if (in_sorted_ranges(k_zero_width_ranges, codepoint)) { return 0; }
+    if (in_sorted_ranges(k_wide_ranges, codepoint)) { return 2; }
     return 1;
 }
 
-char32_t translate_dec_special_graphics(char32_t cp) noexcept
+char32_t translate_dec_special_graphics(char32_t codepoint) noexcept
 {
-    if (cp < 0x60u or cp > 0x7Fu) { return cp; }
-    return k_dec_special_graphics[cp - 0x60u];
+    if (codepoint < 0x60u or codepoint > 0x7Fu) { return codepoint; }
+    return k_dec_special_graphics[codepoint - 0x60u];
 }
 
 } // namespace lcf::vterm::details

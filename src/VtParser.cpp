@@ -19,7 +19,7 @@ bool is_csi_prefix(unsigned char byte) noexcept { return byte >= 0x3Cu and byte 
 void VtParser::reset() noexcept
 {
     m_state = State::eGround;
-    m_utf8.reset();
+    m_utf8_decoder.reset();
     this->resetCsi();
     m_esc_intermediate = '\0';
     m_osc_length = 0u;
@@ -30,12 +30,12 @@ void VtParser::feed(std::string_view bytes, VtSink & sink) noexcept
     for (const char ch : bytes) {
         const auto byte = static_cast<unsigned char>(ch);
         if (byte == 0x18u or byte == 0x1Au) {
-            m_utf8.reset();
+            m_utf8_decoder.reset();
             m_state = State::eGround;
             continue;
         }
         if (byte == 0x1Bu and m_state != State::eOscString and m_state != State::eDcsIgnore) {
-            m_utf8.reset();
+            m_utf8_decoder.reset();
             m_esc_intermediate = '\0';
             m_state = State::eEscape;
             continue;
@@ -70,12 +70,12 @@ void VtParser::feed(std::string_view bytes, VtSink & sink) noexcept
 void VtParser::handleGround(unsigned char byte, VtSink & sink) noexcept
 {
     if (is_c0_control(byte)) {
-        m_utf8.reset();
+        m_utf8_decoder.reset();
         sink.onExecute(byte);
         return;
     }
     if (byte == 0x7Fu) { return; }
-    if (const auto codepoint = m_utf8.push(byte)) { sink.onPrint(*codepoint); }
+    if (const auto codepoint = m_utf8_decoder.push(byte)) { sink.onPrint(*codepoint); }
 }
 
 void VtParser::handleEscape(unsigned char byte, VtSink & sink) noexcept
@@ -175,17 +175,19 @@ void VtParser::pushCsiDigit(unsigned char byte) noexcept
 {
     if (m_csi.m_param_count >= CsiSequence::k_max_params) { return; }
     auto & value = m_csi.m_params[m_csi.m_param_count];
-    const unsigned digit = static_cast<unsigned>(byte - '0');
-    value = static_cast<std::uint16_t>(std::min<unsigned>(k_csi_param_max, value * 10u + digit));
+    const unsigned digit = byte - '0';
+    value = static_cast<std::uint16_t>(std::min(k_csi_param_max, value * 10u + digit));
     m_csi_has_digit = true;
 }
 
 void VtParser::advanceCsiParam(bool is_colon) noexcept
 {
-    if (is_colon and m_csi.m_param_count < CsiSequence::k_max_params) {
-        m_csi.m_colon_mask = static_cast<std::uint16_t>(m_csi.m_colon_mask | (1u << m_csi.m_param_count));
+    if (m_csi.m_param_count < CsiSequence::k_max_params) {
+        if (is_colon) {
+            m_csi.m_colon_mask = static_cast<std::uint16_t>(m_csi.m_colon_mask | (1u << m_csi.m_param_count));
+        }
+        ++m_csi.m_param_count;
     }
-    if (m_csi.m_param_count < CsiSequence::k_max_params) { ++m_csi.m_param_count; }
     m_csi_has_digit = true;
 }
 

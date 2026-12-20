@@ -35,7 +35,7 @@ public:
         m_cell_capacity(cell_capacity) {}
 public:
     void pushRow(std::span<const Cell> row_cells, bool wrapped) noexcept;
-    bool popNewestRow(std::span<Cell> dest, bool & wrapped) noexcept;
+    void popNewestRow(std::span<Cell> dest, bool & wrapped) noexcept;
     void copyRow(std::size_t logical_index, std::span<Cell> dest, bool & wrapped) const noexcept;
     void clear() noexcept;
     std::size_t size() const noexcept { return m_row_count; }

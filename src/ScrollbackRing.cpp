@@ -43,33 +43,31 @@ void ScrollbackRing::pushRow(std::span<const Cell> row_cells, bool wrapped) noex
     ++m_row_count;
 }
 
-bool ScrollbackRing::popNewestRow(std::span<Cell> dest, bool & wrapped) noexcept
+void ScrollbackRing::popNewestRow(std::span<Cell> dest, bool & wrapped) noexcept
 {
-    if (m_row_count == 0u or m_rows.empty()) { return false; }
-    const std::size_t newest_idx = (m_row_head + m_row_count - 1u) % m_rows.size();
+    const std::size_t newest_index = (m_row_head + m_row_count - 1u) % m_rows.size();
     this->copyRow(m_row_count - 1u, dest, wrapped);
-    const RowSlot & newest = m_rows[newest_idx];
+    const RowSlot & newest = m_rows[newest_index];
     --m_row_count;
     if (m_row_count == 0u) {
         m_row_head = 0u;
         m_cell_head = 0u;
         m_cell_tail = 0u;
         m_cell_used = 0u;
-        return true;
+        return;
     }
-    if (newest.m_cell_reserved > 0u and not m_cells.empty()) {
-        const std::size_t cap = m_cells.size();
-        m_cell_tail = (m_cell_tail + cap - (newest.m_cell_reserved % cap)) % cap;
+    if (newest.m_cell_reserved > 0u) {
+        const std::size_t capacity = m_cells.size();
+        m_cell_tail = (m_cell_tail + capacity - (newest.m_cell_reserved % capacity)) % capacity;
         m_cell_used -= newest.m_cell_reserved;
     }
-    return true;
 }
 
 void ScrollbackRing::copyRow(std::size_t logical_index, std::span<Cell> dest, bool & wrapped) const noexcept
 {
     stdr::fill(dest, Cell {});
     wrapped = false;
-    if (logical_index >= m_row_count or m_rows.empty()) { return; }
+    if (logical_index >= m_row_count) { return; }
 
     const RowSlot & slot = m_rows[(m_row_head + logical_index) % m_rows.size()];
     wrapped = slot.m_wrapped;
@@ -110,11 +108,10 @@ bool ScrollbackRing::ensureAllocated() noexcept
 
 void ScrollbackRing::evictOldestRow() noexcept
 {
-    if (m_row_count == 0u) { return; }
     const RowSlot & oldest = m_rows[m_row_head];
     m_row_head = (m_row_head + 1u) % m_rows.size();
     --m_row_count;
-    if (oldest.m_cell_reserved == 0u or m_cells.empty()) { return; }
+    if (oldest.m_cell_reserved == 0u) { return; }
     m_cell_head = (m_cell_head + oldest.m_cell_reserved) % m_cells.size();
     m_cell_used -= oldest.m_cell_reserved;
     if (m_row_count == 0u) {
@@ -126,24 +123,24 @@ void ScrollbackRing::evictOldestRow() noexcept
 
 std::size_t ScrollbackRing::reserveCells(std::size_t count, std::size_t & reserved_out) noexcept
 {
-    const std::size_t cap = m_cells.size();
+    const std::size_t capacity = m_cells.size();
     while (true) {
-        const std::size_t contiguous_tail = cap - m_cell_tail;
+        const std::size_t contiguous_tail = capacity - m_cell_tail;
         std::size_t needed = count;
         std::size_t offset = m_cell_tail;
         if (count > contiguous_tail) {
             needed += contiguous_tail;
             offset = 0u;
         }
-        if (needed <= cap - m_cell_used) {
-            m_cell_tail = (offset + count) % cap;
+        if (needed <= capacity - m_cell_used) {
+            m_cell_tail = (offset + count) % capacity;
             m_cell_used += needed;
             reserved_out = needed;
             return offset;
         }
         if (m_row_count == 0u) {
             m_cell_head = 0u;
-            m_cell_tail = count % cap;
+            m_cell_tail = count % capacity;
             m_cell_used = count;
             reserved_out = count;
             return 0u;

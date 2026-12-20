@@ -92,9 +92,8 @@ public:
     std::span<const Cell> getRow(std::size_t row) const noexcept
     {
         const std::size_t cols = m_size.getCols();
-        const std::size_t offset = row * cols;
-        if (row >= m_size.getRows() or offset + cols > m_cells.size()) { return {}; }
-        return std::span<const Cell> {m_cells}.subspan(offset, cols);
+        if (row >= m_size.getRows()) { return {}; }
+        return std::span<const Cell> {m_cells}.subspan(row * cols, cols);
     }
     bool isRowWrapped(std::size_t row) const noexcept { return row < m_row_wrapped.size() and m_row_wrapped[row] != 0u; }
     const Cell & getCell(std::size_t row, std::size_t col) const noexcept { return m_cells[row * m_size.getCols() + col]; }

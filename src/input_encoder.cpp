@@ -31,12 +31,12 @@ EncodedInput make_literal(std::string_view text) noexcept
 }
 
 template <typename... Args>
-EncodedInput format_encoded(std::format_string<Args...> fmt, Args &&... args) noexcept
+EncodedInput format_encoded(std::format_string<Args...> format, Args &&... args) noexcept
 {
     EncodedInput out {};
     try {
-        const auto res = std::format_to_n(out.m_bytes.begin(), std::ssize(out.m_bytes), fmt, std::forward<Args>(args)...);
-        out.m_length = static_cast<std::size_t>(std::min<std::ptrdiff_t>(res.size, std::ssize(out.m_bytes)));
+        const auto format_result = std::format_to_n(out.m_bytes.begin(), std::ssize(out.m_bytes), format, std::forward<Args>(args)...);
+        out.m_length = static_cast<std::size_t>(std::min(format_result.size, std::ssize(out.m_bytes)));
     } catch (...) {
         out.m_length = 0u;
     }
@@ -64,41 +64,39 @@ EncodedInput encode_f1_to_f4(char letter, KeyModifierFlags mods) noexcept
     return format_encoded("\x1B[1;{}{}", xterm_modifier_param(mods), letter);
 }
 
-EncodedInput encode_ctrl_char(char32_t cp, KeyModifierFlags mods, std::uint32_t kitty_flags) noexcept
+EncodedInput encode_ctrl_char(char32_t codepoint, KeyModifierFlags mods, std::uint32_t kitty_flags) noexcept
 {
     const bool has_shift = utils::has_flags(mods, KeyModifierFlags::eShift);
     const bool has_alt = utils::has_flags(mods, KeyModifierFlags::eAlt);
-    if (kitty_flags != 0u and (has_shift or has_alt) and cp >= 0x20u and cp <= 0x7Eu) {
-        char32_t lower = cp;
+    if (kitty_flags and (has_shift or has_alt) and codepoint >= 0x20u and codepoint <= 0x7Eu) {
+        char32_t lower = codepoint;
         if (lower >= U'A' and lower <= U'Z') { lower += 32u; }
         return format_encoded("\x1B[{};{}u", static_cast<unsigned>(lower), xterm_modifier_param(mods));
     }
 
     char ctrl_byte = 0;
-    bool valid = true;
-    if ((cp >= U'a' and cp <= U'z') or (cp >= U'A' and cp <= U'Z')) { ctrl_byte = static_cast<char>(cp & 0x1Fu); }
-    else if (cp == U' ' or cp == U'@' or cp == U'2') { ctrl_byte = '\x00'; }
-    else if (cp == U'[' or cp == U'3') { ctrl_byte = '\x1B'; }
-    else if (cp == U'\\' or cp == U'4') { ctrl_byte = '\x1C'; }
-    else if (cp == U']' or cp == U'5') { ctrl_byte = '\x1D'; }
-    else if (cp == U'^' or cp == U'6') { ctrl_byte = '\x1E'; }
-    else if (cp == U'_' or cp == U'/' or cp == U'7') { ctrl_byte = '\x1F'; }
-    else { valid = false; }
+    if ((codepoint >= U'a' and codepoint <= U'z') or (codepoint >= U'A' and codepoint <= U'Z')) { ctrl_byte = static_cast<char>(codepoint & 0x1Fu); }
+    else if (codepoint == U' ' or codepoint == U'@' or codepoint == U'2') { ctrl_byte = '\x00'; }
+    else if (codepoint == U'[' or codepoint == U'3') { ctrl_byte = '\x1B'; }
+    else if (codepoint == U'\\' or codepoint == U'4') { ctrl_byte = '\x1C'; }
+    else if (codepoint == U']' or codepoint == U'5') { ctrl_byte = '\x1D'; }
+    else if (codepoint == U'^' or codepoint == U'6') { ctrl_byte = '\x1E'; }
+    else if (codepoint == U'_' or codepoint == U'/' or codepoint == U'7') { ctrl_byte = '\x1F'; }
+    else { return {}; }
 
-    if (not valid) { return {}; }
     EncodedInput out {};
     if (has_alt) { out.m_bytes[out.m_length++] = '\x1B'; }
     out.m_bytes[out.m_length++] = ctrl_byte;
     return out;
 }
 
-EncodedInput encode_character_key(char32_t cp, KeyModifierFlags mods, std::uint32_t kitty_flags) noexcept
+EncodedInput encode_character_key(char32_t codepoint, KeyModifierFlags mods, std::uint32_t kitty_flags) noexcept
 {
-    if (cp == 0u) { return {}; }
-    if (utils::has_flags(mods, KeyModifierFlags::eControl)) { return encode_ctrl_char(cp, mods, kitty_flags); }
+    if (codepoint == 0u) { return {}; }
+    if (utils::has_flags(mods, KeyModifierFlags::eControl)) { return encode_ctrl_char(codepoint, mods, kitty_flags); }
     EncodedInput out {};
     if (utils::has_flags(mods, KeyModifierFlags::eAlt)) { out.m_bytes[out.m_length++] = '\x1B'; }
-    const Utf8Encoded encoded = encode_utf8(cp);
+    const Utf8Encoded encoded = encode_utf8(codepoint);
     std::copy_n(encoded.m_bytes.data(), encoded.m_length, out.m_bytes.data() + out.m_length);
     out.m_length += encoded.m_length;
     return out;
@@ -218,24 +216,24 @@ EncodedInput encode_mouse_input(MouseEvent event, TerminalModeFlags modes, Mouse
 {
     if (not mouse_event_allowed(event, mouse_mode)) { return {}; }
 
-    unsigned cb = mouse_button_code(event.getButton());
-    if (event.getKind() == MouseEventKind::eMove) { cb += 32u; }
-    if (utils::has_flags(event.getMods(), KeyModifierFlags::eShift)) { cb += 4u; }
-    if (utils::has_flags(event.getMods(), KeyModifierFlags::eAlt)) { cb += 8u; }
-    if (utils::has_flags(event.getMods(), KeyModifierFlags::eControl)) { cb += 16u; }
+    unsigned button_code = mouse_button_code(event.getButton());
+    if (event.getKind() == MouseEventKind::eMove) { button_code += 32u; }
+    if (utils::has_flags(event.getMods(), KeyModifierFlags::eShift)) { button_code += 4u; }
+    if (utils::has_flags(event.getMods(), KeyModifierFlags::eAlt)) { button_code += 8u; }
+    if (utils::has_flags(event.getMods(), KeyModifierFlags::eControl)) { button_code += 16u; }
 
-    const unsigned col = static_cast<unsigned>(event.getPosition().getCol()) + 1u;
-    const unsigned row = static_cast<unsigned>(event.getPosition().getRow()) + 1u;
+    const unsigned col = event.getPosition().getCol() + 1u;
+    const unsigned row = event.getPosition().getRow() + 1u;
 
     if (utils::has_flags(modes, TerminalModeFlags::eSgrMouse)) {
         char suffix = 'M';
         if (event.getKind() == MouseEventKind::eRelease) { suffix = 'm'; }
-        return format_encoded("\x1B[<{};{};{}{}", cb, col, row, suffix);
+        return format_encoded("\x1B[<{};{};{}{}", button_code, col, row, suffix);
     }
 
-    if (event.getKind() == MouseEventKind::eRelease) { cb = (cb & ~3u) | 3u; }
+    if (event.getKind() == MouseEventKind::eRelease) { button_code |= 3u; }
     EncodedInput out = make_literal("\x1B[M");
-    out.m_bytes[out.m_length++] = static_cast<char>(32u + std::min(cb, 223u));
+    out.m_bytes[out.m_length++] = static_cast<char>(32u + std::min(button_code, 223u));
     out.m_bytes[out.m_length++] = static_cast<char>(32u + std::min(col, 223u));
     out.m_bytes[out.m_length++] = static_cast<char>(32u + std::min(row, 223u));
     return out;

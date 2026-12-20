@@ -25,7 +25,7 @@ struct CsiSequence
         return 0u;
     }
     std::span<const std::uint16_t> params() const noexcept { return std::span {m_params}.first(m_param_count); }
-    bool hasColonAfter(std::size_t index) const noexcept { return index < k_max_params and ((m_colon_mask & (1u << index)) != 0u); }
+    bool hasColonAfter(std::size_t index) const noexcept { return m_colon_mask & (1u << index); }
 
     std::array<std::uint16_t, k_max_params> m_params {};
     std::size_t m_param_count = 0;
@@ -79,7 +79,7 @@ private:
     void resetCsi() noexcept;
 private:
     State m_state = State::eGround;
-    Utf8StreamDecoder m_utf8 {};
+    Utf8StreamDecoder m_utf8_decoder {};
     CsiSequence m_csi {};
     bool m_csi_has_digit = false;
     char m_esc_intermediate = '\0';

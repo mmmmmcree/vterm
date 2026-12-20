@@ -53,10 +53,10 @@ public:
     }
     constexpr ScreenBufferCapacity getScreenBufferCapacity() const noexcept
     {
-        const TerminalSize max_sz = this->getEffectiveMaxSize();
+        const TerminalSize max_size = this->getEffectiveMaxSize();
         return ScreenBufferCapacity {
-            .m_max_cols = max_sz.getCols(),
-            .m_max_rows = max_sz.getRows(),
+            .m_max_cols = max_size.getCols(),
+            .m_max_rows = max_size.getRows(),
             .m_max_title_bytes = config::k_default_title_max_bytes,
             .m_max_working_directory_bytes = config::k_default_working_directory_max_bytes,
         };

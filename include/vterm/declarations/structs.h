@@ -291,7 +291,7 @@ struct StorageRequirements
     {
         if (right.m_size_bytes == 0u) { return *this; }
         constexpr std::size_t k_max_size = std::numeric_limits<std::size_t>::max();
-        const std::size_t alignment = std::max<std::size_t>(right.m_alignment, 1u);
+        const std::size_t alignment = std::max(right.m_alignment, std::size_t {1u});
         const std::size_t padding = (alignment - m_size_bytes % alignment) % alignment;
         const std::size_t available = k_max_size - m_size_bytes;
         if (padding > available or right.m_size_bytes > available - padding) { m_size_bytes = k_max_size; }

@@ -26,12 +26,12 @@ constexpr TerminalModeFlags k_default_modes = TerminalModeFlags::eAutoWrap | Ter
 std::atomic<std::uint64_t> g_next_vterm_id {1u};
 
 template <std::size_t N, typename... Args>
-std::string_view format_into(std::array<char, N> & buf, std::format_string<Args...> fmt, Args &&... args) noexcept
+std::string_view format_into(std::array<char, N> & buffer, std::format_string<Args...> format, Args &&... args) noexcept
 {
     try {
-        const auto res = std::format_to_n(buf.begin(), std::ssize(buf), fmt, std::forward<Args>(args)...);
-        const auto len = static_cast<std::size_t>(std::min<std::ptrdiff_t>(res.size, std::ssize(buf)));
-        return {buf.data(), len};
+        const auto format_result = std::format_to_n(buffer.begin(), std::ssize(buffer), format, std::forward<Args>(args)...);
+        const auto length = static_cast<std::size_t>(std::min(format_result.size, std::ssize(buffer)));
+        return {buffer.data(), length};
     } catch (...) {
         return {};
     }
@@ -63,7 +63,8 @@ constexpr std::array<TextStyleFlags, 10> k_sgr_clear_flags {{
     TextStyleFlags::eStrikethrough,
 }};
 
-constexpr std::uint8_t clamp_channel(std::uint16_t v) noexcept { return static_cast<std::uint8_t>(std::min<std::uint16_t>(v, 255u)); }
+constexpr std::uint8_t clamp_channel(std::uint16_t value) noexcept
+{ return static_cast<std::uint8_t>(std::min(value, std::uint16_t {255u})); }
 
 std::size_t colon_group_end(const CsiSequence & seq, std::size_t start_index) noexcept
 {
@@ -111,12 +112,12 @@ void apply_extended_color(const CsiSequence & seq, std::size_t & index, Color & 
         if (colon_form) { index = group_end; }
         return;
     }
-    const std::uint8_t r = clamp_channel(seq.m_params[index + 1u]);
-    const std::uint8_t g = clamp_channel(seq.m_params[index + 2u]);
-    const std::uint8_t b = clamp_channel(seq.m_params[index + 3u]);
+    const std::uint8_t red = clamp_channel(seq.m_params[index + 1u]);
+    const std::uint8_t green = clamp_channel(seq.m_params[index + 2u]);
+    const std::uint8_t blue = clamp_channel(seq.m_params[index + 3u]);
     if (colon_form) { index = group_end; }
     else { index += 3u; }
-    target = Color {r, g, b};
+    target = Color {red, green, blue};
 }
 
 void apply_sgr_sequence(TextStyle & style, const CsiSequence & seq) noexcept
@@ -126,9 +127,9 @@ void apply_sgr_sequence(TextStyle & style, const CsiSequence & seq) noexcept
         const unsigned code = seq.m_params[i];
         if (code == 4u and seq.hasColonAfter(i)) {
             const std::size_t group_end = colon_group_end(seq, i);
-            unsigned sub = 1u;
-            if (i + 1u <= group_end) { sub = seq.m_params[i + 1u]; }
-            if (sub == 0u) { style.m_flags &= ~TextStyleFlags::eUnderline; }
+            unsigned subparam = 1u;
+            if (i + 1u <= group_end) { subparam = seq.m_params[i + 1u]; }
+            if (subparam == 0u) { style.m_flags &= ~TextStyleFlags::eUnderline; }
             else { style.m_flags |= TextStyleFlags::eUnderline; }
             i = group_end;
             continue;
@@ -160,9 +161,9 @@ constexpr bool is_ascii_alpha(char ch) noexcept
 
 constexpr int hex_digit_value(char ch) noexcept
 {
-    if (ch >= '0' and ch <= '9') { return static_cast<int>(ch - '0'); }
-    if (ch >= 'a' and ch <= 'f') { return 10 + static_cast<int>(ch - 'a'); }
-    if (ch >= 'A' and ch <= 'F') { return 10 + static_cast<int>(ch - 'A'); }
+    if (ch >= '0' and ch <= '9') { return ch - '0'; }
+    if (ch >= 'a' and ch <= 'f') { return 10 + (ch - 'a'); }
+    if (ch >= 'A' and ch <= 'F') { return 10 + (ch - 'A'); }
     return -1;
 }
 
@@ -178,31 +179,31 @@ constexpr bool starts_with_file_scheme_icase(std::string_view value) noexcept
 }
 
 std::optional<std::string_view> parse_osc7_working_directory(
-    std::string_view value, std::array<char, config::k_default_working_directory_max_bytes> & out_buf) noexcept
+    std::string_view value, std::array<char, config::k_default_working_directory_max_bytes> & output_buffer) noexcept
 {
     if (not starts_with_file_scheme_icase(value)) { return std::nullopt; }
     const std::size_t slash_pos = value.find('/', k_file_scheme.size());
     if (slash_pos == std::string_view::npos) { return std::nullopt; }
 
     const std::string_view raw_path = value.substr(slash_pos);
-    std::size_t out_len = 0u;
-    for (std::size_t i = 0u; i < raw_path.size() and out_len < out_buf.size(); ++i) {
+    std::size_t output_length = 0u;
+    for (std::size_t i = 0u; i < raw_path.size() and output_length < output_buffer.size(); ++i) {
         if (raw_path[i] == '%') {
             if (i + 2u >= raw_path.size()) { return std::nullopt; }
-            const int hi = hex_digit_value(raw_path[i + 1u]);
-            const int lo = hex_digit_value(raw_path[i + 2u]);
-            if (hi < 0 or lo < 0) { return std::nullopt; }
-            const unsigned char decoded = static_cast<unsigned char>((hi << 4) | lo);
-            if (decoded == 0u) { return std::nullopt; }
-            out_buf[out_len++] = static_cast<char>(decoded);
+            const int high_nibble = hex_digit_value(raw_path[i + 1u]);
+            const int low_nibble = hex_digit_value(raw_path[i + 2u]);
+            if (high_nibble < 0 or low_nibble < 0) { return std::nullopt; }
+            const char decoded = static_cast<char>((high_nibble << 4) | low_nibble);
+            if (decoded == '\0') { return std::nullopt; }
+            output_buffer[output_length++] = decoded;
             i += 2u;
             continue;
         }
         if (raw_path[i] == '\0') { return std::nullopt; }
-        out_buf[out_len++] = raw_path[i];
+        output_buffer[output_length++] = raw_path[i];
     }
 
-    std::string_view result {out_buf.data(), out_len};
+    std::string_view result {output_buffer.data(), output_length};
     if (result.size() >= 3u
         and result[0] == '/'
         and is_ascii_alpha(result[1])
@@ -262,7 +263,7 @@ VirtualTerminalImpl::FeedWakeFlags VirtualTerminalImpl::feedUnlocked(std::string
         m_revision.fetch_add(1u, std::memory_order_acq_rel);
         flags.m_screen = true;
     }
-    flags.m_reply = m_batch_reply and m_reply_ring.size() > 0u;
+    flags.m_reply = m_batch_reply;
     flags.m_bell = m_batch_bell;
     return flags;
 }
@@ -310,7 +311,7 @@ std::error_code VirtualTerminalImpl::resizeAndFeed(TerminalSize size, std::strin
         }
     }
     if (flags.m_reply) { this->notifyWakeTarget<WakeTargetKind::eReply>(); }
-    if (flags.m_screen) { this->notifyWakeTarget<WakeTargetKind::eScreen>(); }
+    this->notifyWakeTarget<WakeTargetKind::eScreen>();
     if (flags.m_bell) { this->notifyWakeTarget<WakeTargetKind::eBell>(); }
     return {};
 }
@@ -337,18 +338,15 @@ void VirtualTerminalImpl::clearScrollback() noexcept
 
 void VirtualTerminalImpl::flushSynchronizedOutput() noexcept
 {
-    bool notify_screen = false;
     {
         std::scoped_lock lock {m_mutex};
         this->setModeFlagUnlocked(TerminalModeFlags::eSynchronizedOutput, false);
         m_sync_bytes = 0u;
-        if (m_sync_dirty) {
-            m_sync_dirty = false;
-            m_revision.fetch_add(1u, std::memory_order_acq_rel);
-            notify_screen = true;
-        }
+        if (not m_sync_dirty) { return; }
+        m_sync_dirty = false;
+        m_revision.fetch_add(1u, std::memory_order_acq_rel);
     }
-    if (notify_screen) { this->notifyWakeTarget<WakeTargetKind::eScreen>(); }
+    this->notifyWakeTarget<WakeTargetKind::eScreen>();
 }
 
 void VirtualTerminalImpl::setWakeTarget(WakeTargetKind wake_target_kind, utils::AnyWakeableRef wake_target) noexcept
@@ -445,27 +443,27 @@ ScreenBufferCapacity VirtualTerminalImpl::getScreenBufferCapacity() const noexce
 
 std::expected<ReadStatus, std::error_code> VirtualTerminalImpl::readScreen(ScreenBuffer & target, std::size_t scroll_offset) const noexcept
 {
-    const std::uint64_t current_rev = m_revision.load(std::memory_order_acquire);
-    if (target.m_source_id == m_instance_id and target.m_revision == current_rev and target.m_scroll_offset == scroll_offset and not target.isEmpty()) {
+    const std::uint64_t current_revision = m_revision.load(std::memory_order_acquire);
+    if (target.m_source_id == m_instance_id and target.m_revision == current_revision and target.m_scroll_offset == scroll_offset) {
         return ReadStatus::eUnchanged;
     }
 
     std::shared_lock lock {m_mutex};
-    const std::uint64_t locked_rev = m_revision.load(std::memory_order_acquire);
-    const std::size_t clamped_offset = std::min(scroll_offset, m_grid.getScrollbackCount());
-    if (target.m_source_id == m_instance_id and target.m_revision == locked_rev and target.m_scroll_offset == clamped_offset and not target.isEmpty()) {
+    const std::uint64_t locked_revision = m_revision.load(std::memory_order_acquire);
+    const std::size_t scrollback_count = m_grid.getScrollbackCount();
+    const std::size_t clamped_offset = std::min(scroll_offset, scrollback_count);
+    if (target.m_source_id == m_instance_id and target.m_revision == locked_revision and target.m_scroll_offset == clamped_offset) {
         return ReadStatus::eUnchanged;
     }
 
     try {
-        std::size_t actual_offset = 0u;
-        m_grid.copyViewport(clamped_offset, target.m_cells, target.m_row_wrapped, actual_offset);
+        m_grid.copyViewport(clamped_offset, target.m_cells, target.m_row_wrapped);
         target.m_title.assign(m_title);
         target.m_working_directory.assign(m_working_directory);
         target.m_size = m_grid.getSize();
         target.m_cursor = m_grid.getCursor();
-        target.m_scrollback_count = m_grid.getScrollbackCount();
-        target.m_scroll_offset = actual_offset;
+        target.m_scrollback_count = scrollback_count;
+        target.m_scroll_offset = clamped_offset;
         target.m_modes = m_modes;
         target.m_mouse_mode = m_mouse_mode;
     } catch (...) {
@@ -474,7 +472,7 @@ std::expected<ReadStatus, std::error_code> VirtualTerminalImpl::readScreen(Scree
     }
 
     target.m_source_id = m_instance_id;
-    target.m_revision = locked_rev;
+    target.m_revision = locked_revision;
     return ReadStatus::eUpdated;
 }
 
@@ -576,7 +574,7 @@ void VirtualTerminalImpl::onCsi(const CsiSequence & seq) noexcept
             m_batch_mutated = true;
         } break;
         case 'b': {
-            const std::uint16_t count = std::min<std::uint16_t>(seq.param(0u, 1u), m_grid.getSize().getCols());
+            const std::uint16_t count = std::min(seq.param(0u, 1u), m_grid.getSize().getCols());
             const int width = codepoint_display_width(m_last_printed);
             for (std::uint16_t i = 0u; i < count; ++i) { m_grid.putCodepoint(m_last_printed, width); }
             m_batch_mutated = true;
@@ -603,8 +601,8 @@ void VirtualTerminalImpl::onOsc(std::string_view payload) noexcept
         return;
     }
     if (code == "7") {
-        std::array<char, config::k_default_working_directory_max_bytes> decoded_buf {};
-        const auto parsed = parse_osc7_working_directory(value, decoded_buf);
+        std::array<char, config::k_default_working_directory_max_bytes> decoded_buffer {};
+        const auto parsed = parse_osc7_working_directory(value, decoded_buffer);
         if (parsed.has_value() and *parsed != m_working_directory) {
             try {
                 m_working_directory.assign(*parsed);
@@ -673,8 +671,8 @@ void VirtualTerminalImpl::handlePrivateCsi(const CsiSequence & seq) noexcept
         return;
     }
     if (seq.m_intermediate == '\0' and seq.m_final == 'u') {
-        std::array<char, 24> buf {};
-        this->queueReply(format_into(buf, "\x1B[?{}u", this->activeKittyFlagsUnlocked()));
+        std::array<char, 24> reply_buffer {};
+        this->queueReply(format_into(reply_buffer, "\x1B[?{}u", this->activeKittyFlagsUnlocked()));
         return;
     }
     if (seq.m_intermediate != '\0' or (seq.m_final != 'h' and seq.m_final != 'l')) { return; }
@@ -766,10 +764,10 @@ void VirtualTerminalImpl::handleDecRequestMode(std::uint16_t mode) noexcept
         case 1006u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eSgrMouse)); } break;
         case 2004u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eBracketedPaste)); } break;
         case 2026u: { status = decrqm_status(utils::has_flags(m_modes, TerminalModeFlags::eSynchronizedOutput)); } break;
-        default: { status = 0u; } break;
+        default: break;
     }
-    std::array<char, 32> buf {};
-    this->queueReply(format_into(buf, "\x1B[?{};{}$y", mode, status));
+    std::array<char, 32> reply_buffer {};
+    this->queueReply(format_into(reply_buffer, "\x1B[?{};{}$y", mode, status));
 }
 
 void VirtualTerminalImpl::handleKittyKeyboardCsi(const CsiSequence & seq) noexcept
@@ -785,24 +783,22 @@ void VirtualTerminalImpl::handleKittyKeyboardCsi(const CsiSequence & seq) noexce
         else { m_kitty_stack.back() = flags; }
         return;
     }
-    if (seq.m_prefix == '<') {
-        const std::size_t pop_count = std::min<std::size_t>(seq.param(0u, 1u), m_kitty_depth);
-        m_kitty_depth -= pop_count;
-    }
+    const std::size_t pop_count = std::min<std::size_t>(seq.param(0u, 1u), m_kitty_depth);
+    m_kitty_depth -= pop_count;
 }
 
 void VirtualTerminalImpl::handleDeviceStatusReport(std::uint16_t code) noexcept
 {
     if (code == 5u) { this->queueReply("\x1B[0n"); return; }
     if (code != 6u) { return; }
-    const GridPosition pos = m_grid.getCursor().getPosition();
-    std::array<char, 32> buf {};
-    this->queueReply(format_into(buf, "\x1B[{};{}R", static_cast<unsigned>(pos.getRow()) + 1u, static_cast<unsigned>(pos.getCol()) + 1u));
+    const GridPosition position = m_grid.getCursor().getPosition();
+    std::array<char, 32> reply_buffer {};
+    this->queueReply(format_into(reply_buffer, "\x1B[{};{}R", position.getRow() + 1u, position.getCol() + 1u));
 }
 
-void VirtualTerminalImpl::handleCursorStyle(std::uint16_t ps) noexcept
+void VirtualTerminalImpl::handleCursorStyle(std::uint16_t style_code) noexcept
 {
-    switch (ps) {
+    switch (style_code) {
         case 0u:
         case 1u: { m_grid.setCursorStyle(CursorShape::eBlock, true); } break;
         case 2u: { m_grid.setCursorStyle(CursorShape::eBlock, false); } break;
@@ -817,16 +813,15 @@ void VirtualTerminalImpl::handleCursorStyle(std::uint16_t ps) noexcept
 
 void VirtualTerminalImpl::queueOscColorReply(unsigned osc_code, Rgb rgb) noexcept
 {
-    std::array<char, 48> buf {};
-    const unsigned r = static_cast<unsigned>(rgb.getR()) * 257u;
-    const unsigned g = static_cast<unsigned>(rgb.getG()) * 257u;
-    const unsigned b = static_cast<unsigned>(rgb.getB()) * 257u;
-    this->queueReply(format_into(buf, "\x1B]{};rgb:{:04x}/{:04x}/{:04x}\x1B\\", osc_code, r, g, b));
+    std::array<char, 48> reply_buffer {};
+    const unsigned red = rgb.getR() * 257u;
+    const unsigned green = rgb.getG() * 257u;
+    const unsigned blue = rgb.getB() * 257u;
+    this->queueReply(format_into(reply_buffer, "\x1B]{};rgb:{:04x}/{:04x}/{:04x}\x1B\\", osc_code, red, green, blue));
 }
 
 void VirtualTerminalImpl::queueReply(std::string_view bytes) noexcept
 {
-    if (bytes.empty()) { return; }
     if (m_reply_ring.push(bytes) > 0u) { m_batch_reply = true; }
 }
 

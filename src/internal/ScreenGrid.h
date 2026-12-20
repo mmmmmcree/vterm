@@ -101,18 +101,17 @@ public:
         return m_scrollback.size();
     }
     void copyViewport(
-        std::size_t requested_scroll_offset,
+        std::size_t clamped_scroll_offset,
         std::pmr::vector<Cell> & cells_out,
-        std::pmr::vector<std::uint8_t> & wrapped_out,
-        std::size_t & actual_scroll_offset_out) const;
+        std::pmr::vector<std::uint8_t> & wrapped_out) const;
 private:
     static constexpr std::size_t k_primary_screen = 0u;
     static constexpr std::size_t k_alt_screen = 1u;
     Cell blankCell() const noexcept;
     std::span<Cell> activeCells() noexcept { return m_cells[m_active_screen]; }
     std::span<const Cell> activeCells() const noexcept { return m_cells[m_active_screen]; }
-    std::span<std::uint8_t> activeWrapped() noexcept { return m_wrapped[m_active_screen]; }
-    std::span<const std::uint8_t> activeWrapped() const noexcept { return m_wrapped[m_active_screen]; }
+    std::span<std::uint8_t> activeWrapped() noexcept { return m_row_wrapped[m_active_screen]; }
+    std::span<const std::uint8_t> activeWrapped() const noexcept { return m_row_wrapped[m_active_screen]; }
     std::span<Cell> rowSpan(std::uint16_t row) noexcept;
     std::span<const Cell> rowSpan(std::uint16_t row) const noexcept;
     void clearWideOverlap(std::uint16_t row, std::uint16_t col) noexcept;
@@ -126,7 +125,7 @@ private:
     TerminalSize m_size {};
     TerminalSize m_max_size {};
     std::array<std::pmr::vector<Cell>, 2> m_cells;
-    std::array<std::pmr::vector<std::uint8_t>, 2> m_wrapped;
+    std::array<std::pmr::vector<std::uint8_t>, 2> m_row_wrapped;
     ScrollbackRing m_scrollback;
     TextStyle m_style {};
     std::array<SavedCursorState, 2> m_saved_cursor {};

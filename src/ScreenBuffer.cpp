@@ -63,25 +63,27 @@ std::error_code ScreenBuffer::extractText(GridPosition start, GridPosition end, 
     const std::size_t first_row = std::min(start.getRow(), max_row);
     const std::size_t last_row = std::min(end.getRow(), max_row);
 
+    const std::size_t cols = this->getCols();
     try {
-        for (std::size_t row = first_row; row <= last_row; ++row) {
-            std::uint16_t c0 = 0u;
-            if (row == first_row) { c0 = std::min(start.getCol(), max_col); }
-            std::uint16_t c1 = max_col;
-            if (row == last_row) { c1 = std::min(end.getCol(), max_col); }
-            const std::span<const Cell> cells = this->getRow(row);
+        for (std::size_t row_index = first_row; row_index <= last_row; ++row_index) {
+            std::uint16_t begin_col = 0u;
+            if (row_index == first_row) { begin_col = std::min(start.getCol(), max_col); }
+            std::uint16_t end_col = max_col;
+            if (row_index == last_row) { end_col = std::min(end.getCol(), max_col); }
+            const std::span<const Cell> row_cells = std::span<const Cell> {m_cells}.subspan(row_index * cols, cols);
+            const bool hard_break = row_index < last_row and not this->isRowWrapped(row_index);
 
-            std::size_t line_end = static_cast<std::size_t>(c1) + 1u;
-            if (row < last_row and not this->isRowWrapped(row)) {
-                while (line_end > c0 and cells[line_end - 1u].getCodepoint() == U' ' and not cells[line_end - 1u].isWideTrail()) {
+            std::size_t line_end = static_cast<std::size_t>(end_col) + 1u;
+            if (hard_break) {
+                while (line_end > begin_col and row_cells[line_end - 1u].getCodepoint() == U' ' and not row_cells[line_end - 1u].isWideTrail()) {
                     --line_end;
                 }
             }
-            for (std::size_t col = c0; col < line_end; ++col) {
-                if (cells[col].isWideTrail()) { continue; }
-                details::append_utf8(out, cells[col].getCodepoint());
+            for (std::size_t col = begin_col; col < line_end; ++col) {
+                if (row_cells[col].isWideTrail()) { continue; }
+                details::append_utf8(out, row_cells[col].getCodepoint());
             }
-            if (row < last_row and not this->isRowWrapped(row)) { out.push_back('\n'); }
+            if (hard_break) { out.push_back('\n'); }
         }
         return {};
     } catch (...) {
